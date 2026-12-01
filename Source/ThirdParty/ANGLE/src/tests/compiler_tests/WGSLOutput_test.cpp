@@ -802,6 +802,46 @@ fn wgslMain()
     EXPECT_TRUE(foundInCode(outputString.c_str()));
 }
 
+// A switch without a default label runs no statement when no case matches, as an empty default
+// clause, which WGSL requires, does.
+TEST_F(WGSLOutputTest, SwitchWithoutDefault)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+        precision highp float;
+
+        uniform int x;
+        out vec4 outColor;
+
+        void main()
+        {
+          outColor = vec4(0.0);
+          switch (x) {
+          case 0:
+            outColor = vec4(1.0);
+            break;
+          case 1:
+            outColor = vec4(0.5);
+            break;
+          }
+        }
+)";
+    const std::string &outputString =
+        R"(    case 1i:
+    {
+      ANGLE_assignPriv_0(&ANGLE_output_global._uoutColor, vec4<f32>(0.5f, 0.5f, 0.5f, 0.5f));
+      break;
+    }
+    case default:
+    {
+    }
+  }
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(outputString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(foundInCode("case default:", 1));
+}
+
 TEST_F(WGSLOutputTest, ChainedAssignment)
 {
     const std::string &shaderString =
