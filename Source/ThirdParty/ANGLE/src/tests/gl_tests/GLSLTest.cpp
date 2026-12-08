@@ -30259,6 +30259,38 @@ TEST_P(GLSLBuiltInTest, VectorEquality)
     ok = ok && b4 == bvec4(true, false, true, false) && b4 != bvec4(false, false, true, false);)");
 }
 
+// Test faceforward(), reflect() and refract() of floats, including the total internal reflection
+// of refract().
+TEST_P(GLSLBuiltInTest, GeometricFunctionsOfFloats)
+{
+    testStatements(R"(
+    ok = ok && near(faceforward(2.0 * one, 3.0, -1.0), 2.0);
+    ok = ok && near(faceforward(2.0 * one, 3.0, 1.0), -2.0);
+    ok = ok && near(faceforward(2.0 * one, -3.0 * one, 1.0), 2.0);
+    ok = ok && near(reflect(3.0 * one, 1.0), -3.0);
+    ok = ok && near(reflect(3.0 * one, 0.5 * one), 1.5);
+    ok = ok && near(refract(0.6 * one, 1.0, 0.5), -0.916515);
+    ok = ok && near(refract(0.6 * one, 1.0, 2.0 * one), 0.0);)");
+}
+
+// Test faceforward(), reflect() and refract() of vectors.
+TEST_P(GLSLBuiltInTest, GeometricFunctionsOfVectors)
+{
+    testStatements(R"(
+    ok = ok && near(faceforward(vec2(1.0, 2.0) * one, vec2(1.0, 0.0), vec2(-1.0, 0.0)),
+                    vec2(1.0, 2.0));
+    ok = ok && near(faceforward(vec3(1.0, 2.0, 3.0) * one, vec3(1.0, 0.0, 0.0), vec3(1.0)),
+                    vec3(-1.0, -2.0, -3.0));
+    ok = ok && near(reflect(vec2(1.0, -1.0) * one, vec2(0.0, 1.0)), vec2(1.0, 1.0));
+    ok = ok && near(reflect(vec3(1.0, -1.0, 0.0) * one, vec3(0.0, 1.0, 0.0)), vec3(1.0, 1.0, 0.0));
+    ok = ok && near(reflect(vec4(1.0, -1.0, 2.0, 0.0) * one, vec4(0.0, 1.0, 0.0, 0.0)),
+                    vec4(1.0, 1.0, 2.0, 0.0));
+    ok = ok && near(refract(vec2(0.0, -1.0) * one, vec2(0.0, 1.0), 0.5), vec2(0.0, -1.0));
+    ok = ok && near(refract(vec3(0.8, -0.6, 0.0) * one, vec3(0.0, 1.0, 0.0), 2.0), vec3(0.0));
+    ok = ok && near(refract(vec4(0.0, -1.0, 0.0, 0.0) * one, vec4(0.0, 1.0, 0.0, 0.0), 0.5),
+                    vec4(0.0, -1.0, 0.0, 0.0));)");
+}
+
 class GLSLBuiltInTest_ES3 : public GLSLBuiltInTest
 {};
 
