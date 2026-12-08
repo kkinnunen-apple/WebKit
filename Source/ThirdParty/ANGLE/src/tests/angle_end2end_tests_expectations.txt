@@ -2744,8 +2744,10 @@
 42266907 WGPU : MultisampleResolveTest.ResolveD32FS8F4Samples/* = SKIP
 // WebGPU draws points of one pixel, whatever gl_PointSize is.
 42266907 WGPU : MultisampleTest.Point/* = SKIP
-// The WebGPU backend doesn't expose GL_OES_sample_variables.
-42266907 WGPU : MultisampleTestES3.CopyTexImage2DFromMsaaDefaultFbo/* = SKIP
+// The WGSL translator translates the shifts by a signed integer into WGSL shifts, which need an
+// unsigned shift amount.
+42267100 WGPU : SampleVariablesTest.SampleMaskIn/* = SKIP
+42267100 WGPU : SampleVariablesTest.SampleMaskInPerSample/* = SKIP
 42266907 WGPU : BlitFramebufferTest.NonZeroBaseSource/* = SKIP
 42266907 WGPU : BlitFramebufferTest.Blit3D/* = SKIP
 42266907 WGPU : BlitFramebufferTest.BlitLargeColorSmallDepthAttachments/* = SKIP
