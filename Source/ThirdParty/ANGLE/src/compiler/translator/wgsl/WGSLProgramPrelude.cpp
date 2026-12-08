@@ -83,6 +83,10 @@ const char *GetBuiltInFunctionName(TOperator op)
             return "outerProduct";
         case EOpInverse:
             return "inverse";
+        case EOpBitfieldExtract:
+            return "bitfieldExtract";
+        case EOpBitfieldInsert:
+            return "bitfieldInsert";
         default:
             UNREACHABLE();
             return "";
@@ -90,7 +94,7 @@ const char *GetBuiltInFunctionName(TOperator op)
 }
 
 // Outputs the body of a function that implements a GLSL built-in function. The parameters are
-// named x, y and z.
+// named x, y, z and w.
 void OutputBuiltInFunctionBody(TInfoSinkBase &sink,
                                TOperator op,
                                const TType &returnType,
@@ -208,6 +212,16 @@ void OutputBuiltInFunctionBody(TInfoSinkBase &sink,
                 default:
                     UNREACHABLE();
             }
+            break;
+        // The offset and bits arguments of bitfieldExtract() and bitfieldInsert() are ints (GLSL ES
+        // 3.10 section 8.8), and those of extractBits() and insertBits() are u32. GLSL leaves the
+        // result undefined if they are negative or if their sum is greater than 32, for which WGSL
+        // clamps them.
+        case EOpBitfieldExtract:
+            sink << "  return extractBits(x, u32(y), u32(z));\n";
+            break;
+        case EOpBitfieldInsert:
+            sink << "  return insertBits(x, y, u32(z), u32(w));\n";
             break;
         default:
             UNREACHABLE();
@@ -630,7 +644,7 @@ void WGSLProgramPrelude::outputPrelude(TInfoSinkBase &sink)
     for (const std::pair<const BuiltInFunction, FuncId> &elem : mBuiltInFunctions)
     {
         const BuiltInFunction &function     = elem.first;
-        constexpr const char *kParamNames[] = {"x", "y", "z"};
+        constexpr const char *kParamNames[] = {"x", "y", "z", "w"};
         ASSERT(function.argTypes.size() <= std::size(kParamNames));
 
         sink << "fn " << ConcatId(GetBuiltInFunctionName(function.op), elem.second) << "(";
