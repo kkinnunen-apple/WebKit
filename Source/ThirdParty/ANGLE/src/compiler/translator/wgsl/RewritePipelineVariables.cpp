@@ -161,9 +161,8 @@ bool GetWgslBuiltinName(std::string glslBuiltinName,
                  IOType::Output, BuiltInVariable::gl_FragDepth(), ImmutableString("f32"),
                  ImmutableString(nullptr), ImmutableString(nullptr)}},
         });
-    // TODO(anglebug.com/42267100): gl_FragData needs to be emulated. Need something
-    // like spir-v's
-    // third_party/angle/src/compiler/translator/tree_ops/spirv/EmulateFragColorData.h.
+    // gl_FragData is an array, which WGSL does not allow in the output struct of an entry point,
+    // so it is handled by RewritePipelineVarOutputBuilder::GenerateForFragData().
 
     if (shaderType == GL_VERTEX_SHADER)
     {
@@ -316,6 +315,72 @@ class RewritePipelineVarOutputBuilder
 
         return true;
     }
+
+    // ESSL 1.00 gl_FragData (GLSL ES 1.00 section 7.2) is an array of fragment colors, and
+    // gl_FragData[i] is written to the draw buffer i. A WGSL entry point cannot return an array at
+    // a location, so the shader writes the array in the global output struct, and the WGSL main
+    // function copies each element to its own member at @location(i) of the annotated output
+    // struct. E.g. with two draw buffers:
+    //
+    // struct ANGLE_Output_Global {
+    //   gl_FragData_ : array<vec4<f32>, 2>,
+    // };
+    // struct ANGLE_Output_Annotated {
+    //   @location(0) gl_FragData_0 : vec4<f32>,
+    //   @location(1) gl_FragData_1 : vec4<f32>,
+    // };
+    // ...
+    //   ANGLE_output_annotated.gl_FragData_0 = ANGLE_output_global.gl_FragData_[0];
+    //   ANGLE_output_annotated.gl_FragData_1 = ANGLE_output_global.gl_FragData_[1];
+    //
+    // The array has the size of gl_FragData: gl_MaxDrawBuffers, or 1 in WebGL 2.0 shaders. The
+    // program considers all of the elements active outputs, so each one gets a location even if
+    // the shader does not write it. OutputWGSLTraverser::emitArrayIndex() clamps the dynamic
+    // indices of gl_FragData to the array size like those of any other array. That keeps the
+    // accesses at gl_FragData[0] in WebGL shaders without GL_EXT_draw_buffers, where
+    // gl_MaxDrawBuffers is 1.
+    static bool GenerateForFragData(RewritePipelineVarOutput::WgslIOBlock *ioblock,
+                                    RewritePipelineVarOutput::RewrittenVarSet *varsToReplace,
+                                    ImmutableString toStruct,
+                                    ImmutableString fromStruct,
+                                    TCompiler &compiler)
+    {
+        ASSERT(compiler.getShaderType() == GL_FRAGMENT_SHADER);
+        const TVariable *fragData = compiler.getSymbolTable().gl_FragData();
+        const TType &fragDataType = fragData->getType();
+        ASSERT(fragDataType.isArray() && !fragDataType.isArrayOfArrays());
+        varsToReplace->insert(fragData->uniqueId().get());
+
+        ImmutableString builtinReplacement = CreateNameToReplaceBuiltin(fragData->name());
+
+        // E.g. `gl_FragData_ : array<vec4<f32>, 2>,`.
+        TStringStream arrayTypeStream;
+        WriteWgslType(arrayTypeStream, fragDataType, {});
+        ioblock->angleGlobalMembers.push_back(BuildConcatenatedImmutableString(
+            builtinReplacement, " : ", arrayTypeStream.str().c_str(), ","));
+
+        TType elementType(fragDataType);
+        elementType.toArrayElementType();
+        TStringStream elementTypeStream;
+        WriteWgslType(elementTypeStream, elementType, {});
+
+        const unsigned int arraySize = fragDataType.getOutermostArraySize();
+        for (unsigned int i = 0; i < arraySize; ++i)
+        {
+            // E.g. `@location(1) gl_FragData_1 : vec4<f32>,`.
+            ImmutableString elementName =
+                BuildConcatenatedImmutableString(fragData->name(), '_', i);
+            ioblock->angleAnnotatedMembers.push_back(BuildConcatenatedImmutableString(
+                "@location(", i, ") ", elementName, " : ", elementTypeStream.str().c_str(), ","));
+
+            // E.g. `ANGLE_output_annotated.gl_FragData_1 = ANGLE_output_global.gl_FragData_[1];`.
+            ioblock->angleConversionFuncs.push_back(
+                BuildConcatenatedImmutableString(toStruct, ".", elementName, " = ", fromStruct, ".",
+                                                 builtinReplacement, "[", i, "];"));
+        }
+
+        return true;
+    }
 };
 
 // Given a list of `shaderVars` (as well as `compiler` and a list of global variables in the GLSL
@@ -342,12 +407,22 @@ class RewritePipelineVarOutputBuilder
 {
     for (const ShaderVariable &shaderVar : shaderVars)
     {
-        if (shaderVar.name == "gl_FragData" || shaderVar.name == "gl_SecondaryFragColorEXT" ||
+        if (shaderVar.name == "gl_SecondaryFragColorEXT" ||
             shaderVar.name == "gl_SecondaryFragDataEXT")
         {
-            // TODO(anglebug.com/42267100): declare gl_FragData as multiple variables.
+            // TODO(anglebug.com/42267100): support dual-source blending.
             UNIMPLEMENTED();
             return false;
+        }
+
+        if (shaderVar.name == "gl_FragData")
+        {
+            ASSERT(ioType == IOType::Output);
+            if (!GenerateForFragData(ioblock, varsToReplace, toStruct, fromStruct, compiler))
+            {
+                return false;
+            }
+            continue;
         }
 
         if (kOutputVariableUses)

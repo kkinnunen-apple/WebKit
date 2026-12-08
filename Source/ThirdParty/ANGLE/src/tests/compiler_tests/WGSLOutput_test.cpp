@@ -3029,3 +3029,297 @@ fn wgslMain() -> ANGLE_Output_Annotated
     compile(shaderString);
     EXPECT_TRUE(foundInCode(outputString.c_str()));
 }
+
+// gl_FragData is an array in the global output struct, and each element is copied to its own
+// location in the output of the entry point.
+TEST_F(WGSLOutputTest, FragData)
+{
+    const std::string &shaderString =
+        R"(precision mediump float;
+void main()
+{
+    gl_FragData[0] = vec4(1.0, 0.0, 0.0, 1.0);
+})";
+    const std::string &outputString =
+        R"(diagnostic(warning,derivative_uniformity);
+struct ANGLE_Output_Global {
+  gl_FragData_ : array<vec4<f32>, 2>,
+};
+
+var<private> ANGLE_output_global : ANGLE_Output_Global;
+
+struct ANGLE_Output_Annotated {
+  @location(0) gl_FragData_0 : vec4<f32>,
+  @location(1) gl_FragData_1 : vec4<f32>,
+};
+
+@group(2) @binding(0) var<uniform> ANGLEUniforms : ANGLEUniformBlock;
+
+struct ANGLEDepthRangeParams
+{
+  near : f32,
+  far : f32,
+  diff : f32,
+};
+
+struct ANGLEUniformBlock
+{
+  @align(16) depthRange : vec2<f32>,
+  renderArea : u32,
+  flipXY : u32,
+  misc : u32,
+  baseInstance : i32,
+  acbBufferOffsets : vec2<u32>,
+};
+
+;
+
+fn _umain()
+{
+  ((ANGLE_output_global.gl_FragData_)[0i]) = (vec4<f32>(1.0f, 0.0f, 0.0f, 1.0f));
+}
+@fragment
+fn wgslMain() -> ANGLE_Output_Annotated
+{
+  _umain();
+  var ANGLE_output_annotated : ANGLE_Output_Annotated;
+  ANGLE_output_annotated.gl_FragData_0 = ANGLE_output_global.gl_FragData_[0];
+  ANGLE_output_annotated.gl_FragData_1 = ANGLE_output_global.gl_FragData_[1];
+  return ANGLE_output_annotated;
+}
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(outputString.c_str()));
+}
+
+// Tests writing gl_FragData with constant and dynamic indices with GL_EXT_draw_buffers.
+TEST_F(WGSLOutputTest, FragDataWithDrawBuffers)
+{
+    getResources()->EXT_draw_buffers = 1;
+    const std::string &shaderString =
+        R"(#extension GL_EXT_draw_buffers : require
+precision mediump float;
+uniform int u_index;
+void main()
+{
+    gl_FragData[0] = vec4(1.0, 0.0, 0.0, 1.0);
+    gl_FragData[1] = vec4(0.0, 1.0, 0.0, 1.0);
+    gl_FragData[u_index] += vec4(0.0, 0.0, 1.0, 0.0);
+})";
+    const std::string &outputString =
+        R"(diagnostic(warning,derivative_uniformity);
+struct ANGLE_Output_Global {
+  gl_FragData_ : array<vec4<f32>, 2>,
+};
+
+var<private> ANGLE_output_global : ANGLE_Output_Global;
+
+struct ANGLE_Output_Annotated {
+  @location(0) gl_FragData_0 : vec4<f32>,
+  @location(1) gl_FragData_1 : vec4<f32>,
+};
+
+@group(0) @binding(1) var<uniform> ANGLE_defaultUniformBlock : ANGLE_DefaultUniformBlock;
+@group(2) @binding(0) var<uniform> ANGLEUniforms : ANGLEUniformBlock;
+
+struct ANGLEDepthRangeParams
+{
+  near : f32,
+  far : f32,
+  diff : f32,
+};
+
+struct ANGLEUniformBlock
+{
+  @align(16) depthRange : vec2<f32>,
+  renderArea : u32,
+  flipXY : u32,
+  misc : u32,
+  baseInstance : i32,
+  acbBufferOffsets : vec2<u32>,
+};
+
+;
+
+struct ANGLE_DefaultUniformBlock
+{
+  @align(16) _uu_index : i32,
+};
+
+;
+
+fn _umain()
+{
+  ((ANGLE_output_global.gl_FragData_)[0i]) = (vec4<f32>(1.0f, 0.0f, 0.0f, 1.0f));
+  ((ANGLE_output_global.gl_FragData_)[1i]) = (vec4<f32>(0.0f, 1.0f, 0.0f, 1.0f));
+  ((ANGLE_output_global.gl_FragData_)[clamp(((ANGLE_defaultUniformBlock)._uu_index), 0, 1)]) += (vec4<f32>(0.0f, 0.0f, 1.0f, 0.0f));
+}
+@fragment
+fn wgslMain() -> ANGLE_Output_Annotated
+{
+  _umain();
+  var ANGLE_output_annotated : ANGLE_Output_Annotated;
+  ANGLE_output_annotated.gl_FragData_0 = ANGLE_output_global.gl_FragData_[0];
+  ANGLE_output_annotated.gl_FragData_1 = ANGLE_output_global.gl_FragData_[1];
+  return ANGLE_output_annotated;
+}
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(outputString.c_str()));
+}
+
+// With GL_EXT_draw_buffers, gl_FragColor is broadcast to all of the elements of gl_FragData.
+TEST_F(WGSLOutputTest, FragColorBroadcastWithDrawBuffers)
+{
+    getResources()->EXT_draw_buffers = 1;
+    const std::string &shaderString =
+        R"(#extension GL_EXT_draw_buffers : require
+precision mediump float;
+void main()
+{
+    gl_FragColor = vec4(1.0, 0.0, 0.0, 1.0);
+})";
+    const std::string &outputString =
+        R"(diagnostic(warning,derivative_uniformity);
+struct ANGLE_Output_Global {
+  gl_FragData_ : array<vec4<f32>, 2>,
+};
+
+var<private> ANGLE_output_global : ANGLE_Output_Global;
+
+struct ANGLE_Output_Annotated {
+  @location(0) gl_FragData_0 : vec4<f32>,
+  @location(1) gl_FragData_1 : vec4<f32>,
+};
+
+@group(2) @binding(0) var<uniform> ANGLEUniforms : ANGLEUniformBlock;
+
+struct ANGLEDepthRangeParams
+{
+  near : f32,
+  far : f32,
+  diff : f32,
+};
+
+struct ANGLEUniformBlock
+{
+  @align(16) depthRange : vec2<f32>,
+  renderArea : u32,
+  flipXY : u32,
+  misc : u32,
+  baseInstance : i32,
+  acbBufferOffsets : vec2<u32>,
+};
+
+;
+
+fn _umain()
+{
+  ((ANGLE_output_global.gl_FragData_)[0i]) = (vec4<f32>(1.0f, 0.0f, 0.0f, 1.0f));
+  {
+    ((ANGLE_output_global.gl_FragData_)[1i]) = ((ANGLE_output_global.gl_FragData_)[0i]);
+  }
+}
+@fragment
+fn wgslMain() -> ANGLE_Output_Annotated
+{
+  _umain();
+  var ANGLE_output_annotated : ANGLE_Output_Annotated;
+  ANGLE_output_annotated.gl_FragData_0 = ANGLE_output_global.gl_FragData_[0];
+  ANGLE_output_annotated.gl_FragData_1 = ANGLE_output_global.gl_FragData_[1];
+  return ANGLE_output_annotated;
+}
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(outputString.c_str()));
+}
+
+// Tests passing gl_FragData to functions as an in and as an out parameter.
+TEST_F(WGSLOutputTest, FragDataPassedToFunctions)
+{
+    const std::string &shaderString =
+        R"(precision mediump float;
+vec4 f(vec4 fragData[gl_MaxDrawBuffers])
+{
+    return fragData[0] + vec4(0.0, 1.0, 0.0, 0.0);
+}
+void g(out vec4 fragData[gl_MaxDrawBuffers])
+{
+    fragData[0] = vec4(1.0, 0.0, 0.0, 1.0);
+}
+void main()
+{
+    g(gl_FragData);
+    gl_FragData[0] = f(gl_FragData);
+})";
+    const std::string &outputString =
+        R"(diagnostic(warning,derivative_uniformity);
+struct ANGLE_Output_Global {
+  gl_FragData_ : array<vec4<f32>, 2>,
+};
+
+var<private> ANGLE_output_global : ANGLE_Output_Global;
+
+struct ANGLE_Output_Annotated {
+  @location(0) gl_FragData_0 : vec4<f32>,
+  @location(1) gl_FragData_1 : vec4<f32>,
+};
+
+@group(2) @binding(0) var<uniform> ANGLEUniforms : ANGLEUniformBlock;
+
+struct ANGLEDepthRangeParams
+{
+  near : f32,
+  far : f32,
+  diff : f32,
+};
+
+struct ANGLEUniformBlock
+{
+  @align(16) depthRange : vec2<f32>,
+  renderArea : u32,
+  flipXY : u32,
+  misc : u32,
+  baseInstance : i32,
+  acbBufferOffsets : vec2<u32>,
+};
+
+;
+;
+
+fn _uf(_ufragData : array<vec4<f32>, 2>) -> vec4<f32>
+{
+  return ((_ufragData)[0i]) + (vec4<f32>(0.0f, 1.0f, 0.0f, 0.0f));
+}
+
+fn _ug(_ufragData : ptr<function, array<vec4<f32>, 2>>)
+{
+  (((*_ufragData))[0i]) = (vec4<f32>(1.0f, 0.0f, 0.0f, 1.0f));
+}
+
+fn _umain()
+{
+  sbc2();
+  ((ANGLE_output_global.gl_FragData_)[0i]) = (_uf(ANGLE_output_global.gl_FragData_));
+}
+
+fn sbc2()
+{
+  let sbbf : ptr<private, array<vec4<f32>, 2>> = (&(ANGLE_output_global.gl_FragData_));
+  var sbbe : array<vec4<f32>, 2>;
+  _ug(&sbbe);
+  ((*sbbf)) = (sbbe);
+}
+@fragment
+fn wgslMain() -> ANGLE_Output_Annotated
+{
+  _umain();
+  var ANGLE_output_annotated : ANGLE_Output_Annotated;
+  ANGLE_output_annotated.gl_FragData_0 = ANGLE_output_global.gl_FragData_[0];
+  ANGLE_output_annotated.gl_FragData_1 = ANGLE_output_global.gl_FragData_[1];
+  return ANGLE_output_annotated;
+}
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(outputString.c_str()));
+}
