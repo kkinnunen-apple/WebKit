@@ -420,11 +420,25 @@ angle::Result ContextWgpu::finish(const gl::Context *context)
     return checkDeviceLost();
 }
 
+bool ContextWgpu::cullsAllPrimitives(gl::PrimitiveMode mode) const
+{
+    // The OpenGL ES 3.0 specification, section 3.6.1: culling FRONT_AND_BACK discards all the
+    // polygons, while points and lines are drawn. WebGPU has no such cull mode, so the draws of
+    // polygons are skipped.
+    const gl::RasterizerState &rasterState = mState.getRasterizerState();
+    return rasterState.cullFace && rasterState.cullMode == gl::CullFaceMode::FrontAndBack &&
+           gl::IsPolygonMode(mode);
+}
+
 angle::Result ContextWgpu::drawArrays(const gl::Context *context,
                                       gl::PrimitiveMode mode,
                                       GLint first,
                                       GLsizei count)
 {
+    if (cullsAllPrimitives(mode))
+    {
+        return angle::Result::Continue;
+    }
     if (mode == gl::PrimitiveMode::TriangleFan)
     {
         UNIMPLEMENTED();
@@ -452,6 +466,10 @@ angle::Result ContextWgpu::drawArraysInstanced(const gl::Context *context,
                                                GLsizei count,
                                                GLsizei instanceCount)
 {
+    if (cullsAllPrimitives(mode))
+    {
+        return angle::Result::Continue;
+    }
     if (mode == gl::PrimitiveMode::TriangleFan)
     {
         UNIMPLEMENTED();
@@ -482,6 +500,10 @@ angle::Result ContextWgpu::drawArraysInstancedBaseInstance(const gl::Context *co
                                                            GLsizei instanceCount,
                                                            GLuint baseInstance)
 {
+    if (cullsAllPrimitives(mode))
+    {
+        return angle::Result::Continue;
+    }
     if (mode == gl::PrimitiveMode::TriangleFan)
     {
         UNIMPLEMENTED();
@@ -511,6 +533,10 @@ angle::Result ContextWgpu::drawElements(const gl::Context *context,
                                         gl::DrawElementsType type,
                                         const void *indices)
 {
+    if (cullsAllPrimitives(mode))
+    {
+        return angle::Result::Continue;
+    }
     uint32_t firstVertex = 0;
     uint32_t indexCount  = static_cast<uint32_t>(count);
     if (mode == gl::PrimitiveMode::TriangleFan)
@@ -531,6 +557,10 @@ angle::Result ContextWgpu::drawElementsBaseVertex(const gl::Context *context,
                                                   const void *indices,
                                                   GLint baseVertex)
 {
+    if (cullsAllPrimitives(mode))
+    {
+        return angle::Result::Continue;
+    }
     uint32_t firstVertex = 0;
     uint32_t indexCount  = static_cast<uint32_t>(count);
     if (mode == gl::PrimitiveMode::TriangleFan)
@@ -552,6 +582,10 @@ angle::Result ContextWgpu::drawElementsInstanced(const gl::Context *context,
                                                  const void *indices,
                                                  GLsizei instances)
 {
+    if (cullsAllPrimitives(mode))
+    {
+        return angle::Result::Continue;
+    }
     uint32_t firstVertex = 0;
     uint32_t indexCount  = static_cast<uint32_t>(count);
     if (mode == gl::PrimitiveMode::TriangleFan)
@@ -574,6 +608,10 @@ angle::Result ContextWgpu::drawElementsInstancedBaseVertex(const gl::Context *co
                                                            GLsizei instances,
                                                            GLint baseVertex)
 {
+    if (cullsAllPrimitives(mode))
+    {
+        return angle::Result::Continue;
+    }
     uint32_t firstVertex = 0;
     uint32_t indexCount  = static_cast<uint32_t>(count);
     if (mode == gl::PrimitiveMode::TriangleFan)
@@ -598,6 +636,10 @@ angle::Result ContextWgpu::drawElementsInstancedBaseVertexBaseInstance(const gl:
                                                                        GLint baseVertex,
                                                                        GLuint baseInstance)
 {
+    if (cullsAllPrimitives(mode))
+    {
+        return angle::Result::Continue;
+    }
     uint32_t firstVertex = 0;
     uint32_t indexCount  = static_cast<uint32_t>(count);
     if (mode == gl::PrimitiveMode::TriangleFan)
