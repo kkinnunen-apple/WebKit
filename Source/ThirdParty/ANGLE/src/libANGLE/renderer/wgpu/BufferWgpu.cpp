@@ -30,13 +30,13 @@ WGPUBufferUsage GetDefaultWGPUBufferUsageForBinding(gl::BufferBinding binding)
 {
     switch (binding)
     {
+        // A buffer can be bound to any of these targets after its data is specified on one of
+        // them (the OpenGL ES 3.0 specification, section 2.10).
         case gl::BufferBinding::Array:
         case gl::BufferBinding::ElementArray:
-            return WGPUBufferUsage_Vertex | WGPUBufferUsage_Index | WGPUBufferUsage_CopySrc |
-                   WGPUBufferUsage_CopyDst;
-
         case gl::BufferBinding::Uniform:
-            return WGPUBufferUsage_Uniform | WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst;
+            return WGPUBufferUsage_Vertex | WGPUBufferUsage_Index | WGPUBufferUsage_Uniform |
+                   WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst;
 
         case gl::BufferBinding::PixelPack:
             return WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst;
@@ -48,8 +48,8 @@ WGPUBufferUsage GetDefaultWGPUBufferUsageForBinding(gl::BufferBinding binding)
         case gl::BufferBinding::CopyWrite:
             // The data of a buffer specified on a copy target is usually read or written by the
             // copies, and the buffer can be bound to the vertex and index targets after.
-            return WGPUBufferUsage_Vertex | WGPUBufferUsage_Index | WGPUBufferUsage_CopySrc |
-                   WGPUBufferUsage_CopyDst;
+            return WGPUBufferUsage_Vertex | WGPUBufferUsage_Index | WGPUBufferUsage_Uniform |
+                   WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst;
 
         case gl::BufferBinding::ShaderStorage:
         case gl::BufferBinding::Texture:

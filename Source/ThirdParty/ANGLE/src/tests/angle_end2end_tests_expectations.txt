@@ -2718,10 +2718,15 @@
 42266907 WGPU : OcclusionQueriesTestES3.OcclusionQueryDeleteAfterFailedBeginNoUAF/* = SKIP
 42266907 WGPU : OcclusionQueriesTestES3.QuerySpansRenderPassBreak/* = SKIP
 // The WebGPU backend does not implement uniform blocks.
-42266907 WGPU : BufferUpdateOrderTestES3.UniformBuffer*/* = SKIP
-// Uniform blocks are not supported.
-42266907 WGPU : BufferDataTestES3.CopyBufferSubDataSelfDependency/* = SKIP
 // A draw with an enabled attribute whose buffer has no data store crashes.
+// The WGSL translator doesn't support gl_FragCoord in these shaders.
+42267100 WGPU : UniformBlockWithOneLargeArrayMemberTest.*/* = SKIP
+// WGSL has no row-major matrices, and the uniform blocks with row-major matrices fail to compile.
+42267100 WGPU : UniformBufferTest.Std140UniformBlockWithDynamicallyIndexedRowMajorArray/* = SKIP
+42267100 WGPU : UniformBufferTest.Std140UniformBlockWithPerMemberRowMajorQualifier/* = SKIP
+42267100 WGPU : UniformBufferTest.Std140UniformBlockWithRowMajorQualifier/* = SKIP
+42267100 WGPU : UniformBufferTest.Std140UniformBlockWithRowMajorQualifierOnStruct/* = SKIP
+42267100 WGPU : UniformBufferTest.SameBufferDifferentMetalSize/* = SKIP
 42266907 WGPU : BufferDataTestES3.DrawWithNotCallingBufferData/* = SKIP
 // The test writes to a mapping without GL_MAP_WRITE_BIT, whose result is undefined (OpenGL ES 3.0
 // section 2.10.3). The backend maps a copy of the contents, and writes it back only for
@@ -2835,7 +2840,6 @@
 // The WGSL translator doesn't translate max() of a vector and a scalar.
 42267100 WGPU : StateChangeTestES3.VertexStride/* = SKIP
 // The WGSL translator doesn't translate unnamed uniform blocks.
-42267100 WGPU : StateChangeTestES3.UniformBlockBinding/* = SKIP
 // The WGSL translator doesn't translate gl_PointSize.
 42267100 WGPU : StateChangeTestES3.PrimitiveMode/* = SKIP
 // The WebGPU backend doesn't draw into framebuffers whose draw buffers have gaps.
