@@ -31000,7 +31000,7 @@ TEST_P(GLSLBuiltInTest_ES31, FindLSBAndFindMSB)
     ok = ok && findLSB(i) == 5 && findLSB(0 * ione) == -1 && findLSB(-1 * ione) == 0;
     ok = ok && findLSB(u) == 5 && findLSB(0u * uone) == -1 && findLSB(0x80000000u * uone) == 31;
     ok = ok && findMSB(i) == 26 && findMSB(0 * ione) == -1 && findMSB(-1 * ione) == -1;
-    ok = ok && findMSB(-2 * ione) == 0 && findMSB(int(0x80000000u * uone)) == 30;
+    ok = ok && findMSB(-2 * ione) == 0 && findMSB(int(0x80000000u) * ione) == 30;
     ok = ok && findMSB(-i) == 26 && findMSB(1 * ione) == 0;
     ok = ok && findMSB(u) == 31 && findMSB(0u * uone) == -1 && findMSB(1u * uone) == 0;
     ok = ok && findLSB(ivec2(i, 0)) == ivec2(5, -1) && findLSB(uvec2(u, 0u)) == ivec2(5, -1);
