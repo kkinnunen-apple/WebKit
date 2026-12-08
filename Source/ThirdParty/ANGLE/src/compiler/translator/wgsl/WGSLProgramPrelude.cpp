@@ -76,6 +76,8 @@ const char *GetBuiltInFunctionName(TOperator op)
             return "refract";
         case EOpMatrixCompMult:
             return "matrixCompMult";
+        case EOpOuterProduct:
+            return "outerProduct";
         default:
             UNREACHABLE();
             return "";
@@ -128,6 +130,19 @@ void OutputBuiltInFunctionBody(TInfoSinkBase &sink,
             {
                 sink << (i == 0 ? "" : ", ") << "x[" << static_cast<int>(i) << "] * y["
                      << static_cast<int>(i) << "]";
+            }
+            sink << ");\n";
+            break;
+        // outerProduct(c, r) is the matrix product of the column vector c and the row vector r
+        // (GLSL ES 3.00 section 8.6), whose column i is c * r[i].
+        case EOpOuterProduct:
+            ASSERT(returnType.isMatrix());
+            sink << "  return ";
+            WriteWgslType(sink, returnType, {});
+            sink << "(";
+            for (uint8_t i = 0; i < returnType.getCols(); i++)
+            {
+                sink << (i == 0 ? "" : ", ") << "x * y[" << static_cast<int>(i) << "]";
             }
             sink << ");\n";
             break;

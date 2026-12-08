@@ -30325,6 +30325,31 @@ TEST_P(GLSLBuiltInTest_ES3, MatrixCompMultNonSquare)
     ok = ok && matrixCompMult(a4_3, a4_3) == mat4x3(1, 4, 9, 16, 25, 36, 49, 64, 81, 100, 121, 144);)");
 }
 
+// Test that outerProduct(c, r) is the matrix whose column i is c * r[i], for all the sizes of c and
+// r.
+TEST_P(GLSLBuiltInTest_ES3, OuterProduct)
+{
+    testESSL3Statements(R"(
+    ok = ok && outerProduct(vec2(1, 2) * one, vec2(5, 6)) ==
+               mat2x2(5, 10, 6, 12);
+    ok = ok && outerProduct(vec2(1, 2) * one, vec3(5, 6, 7)) ==
+               mat3x2(5, 10, 6, 12, 7, 14);
+    ok = ok && outerProduct(vec2(1, 2) * one, vec4(5, 6, 7, 8)) ==
+               mat4x2(5, 10, 6, 12, 7, 14, 8, 16);
+    ok = ok && outerProduct(vec3(1, 2, 3) * one, vec2(5, 6)) ==
+               mat2x3(5, 10, 15, 6, 12, 18);
+    ok = ok && outerProduct(vec3(1, 2, 3) * one, vec3(5, 6, 7)) ==
+               mat3x3(5, 10, 15, 6, 12, 18, 7, 14, 21);
+    ok = ok && outerProduct(vec3(1, 2, 3) * one, vec4(5, 6, 7, 8)) ==
+               mat4x3(5, 10, 15, 6, 12, 18, 7, 14, 21, 8, 16, 24);
+    ok = ok && outerProduct(vec4(1, 2, 3, 4) * one, vec2(5, 6)) ==
+               mat2x4(5, 10, 15, 20, 6, 12, 18, 24);
+    ok = ok && outerProduct(vec4(1, 2, 3, 4) * one, vec3(5, 6, 7)) ==
+               mat3x4(5, 10, 15, 20, 6, 12, 18, 24, 7, 14, 21, 28);
+    ok = ok && outerProduct(vec4(1, 2, 3, 4) * one, vec4(5, 6, 7, 8)) ==
+               mat4x4(5, 10, 15, 20, 6, 12, 18, 24, 7, 14, 21, 28, 8, 16, 24, 32);)");
+}
+
 // Test that == and != of uvecs compare the whole vectors.
 TEST_P(GLSLBuiltInTest_ES3, UnsignedVectorEquality)
 {
