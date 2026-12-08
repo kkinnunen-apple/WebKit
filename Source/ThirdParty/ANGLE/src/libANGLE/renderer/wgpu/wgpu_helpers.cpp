@@ -1022,6 +1022,7 @@ angle::Result ImageHelper::createTextureView(
         }
     }
 
+    GetPerfCounters().textureViews++;
     textureViewOut = TextureViewHandle::Acquire(
         mProcTable, mProcTable->textureCreateView(mTexture.get(), &textureViewDesc));
     return angle::Result::Continue;
@@ -1117,6 +1118,7 @@ angle::Result BufferHelper::initBuffer(const DawnProcTable *wgpu,
     descriptor.usage            = usage;
     descriptor.mappedAtCreation = mappedAtCreation == MapAtCreation::Yes;
 
+    GetPerfCounters().buffers++;
     mBuffer = webgpu::BufferHandle::Acquire(
         mProcTable, mProcTable->deviceCreateBuffer(device.get(), &descriptor));
 
