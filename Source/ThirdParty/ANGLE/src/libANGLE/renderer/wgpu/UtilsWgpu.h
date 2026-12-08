@@ -63,6 +63,10 @@ struct CopyKey
     angle::FormatID dstActualFormatID;
     WgpuPipelineOp op;
     bool dstIntentedFormatHasAlphaBits;
+    // The intended format of the destination is a luminance format, LUMINANCE or LUMINANCE_ALPHA,
+    // or ALPHA, which the actual RGBA format stores as (L, L, L, A) or (0, 0, 0, A).
+    bool dstIntendedFormatIsLuminance;
+    bool dstIntendedFormatIsAlpha;
     bool premultiplyAlpha;
     bool unmultiplyAlpha;
     bool srcFlipY;
@@ -71,9 +75,11 @@ struct CopyKey
     bool operator<(const CopyKey &other) const
     {
         return std::tie(op, srcComponentType, dstActualFormatID, dstIntentedFormatHasAlphaBits,
-                        premultiplyAlpha, unmultiplyAlpha, srcFlipY, dstFlipY) <
+                        dstIntendedFormatIsLuminance, dstIntendedFormatIsAlpha, premultiplyAlpha,
+                        unmultiplyAlpha, srcFlipY, dstFlipY) <
                std::tie(other.op, other.srcComponentType, other.dstActualFormatID,
-                        other.dstIntentedFormatHasAlphaBits, other.premultiplyAlpha,
+                        other.dstIntentedFormatHasAlphaBits, other.dstIntendedFormatIsLuminance,
+                        other.dstIntendedFormatIsAlpha, other.premultiplyAlpha,
                         other.unmultiplyAlpha, other.srcFlipY, other.dstFlipY);
     }
 };

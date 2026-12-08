@@ -225,6 +225,18 @@ webgpu::ShaderModuleHandle UtilsWgpu::getCopyShaderModule(ContextWgpu *context, 
         ss << "        out_rgb = out_rgb / srcValue.a;\n";
         ss << "    }\n";
     }
+    // The OpenGL ES 3.0 specification, table 3.15 and section 3.8.5: a copy to a luminance format
+    // takes the luminance from the red component, and a copy to ALPHA takes the alpha only. The
+    // texture of LUMINANCE, LUMINANCE_ALPHA or ALPHA stores (L, L, L, A), or (0, 0, 0, A), which is
+    // the value that sampling it returns (table 3.24).
+    if (key.dstIntendedFormatIsLuminance)
+    {
+        ss << "    out_rgb = vec3(out_rgb.r);\n";
+    }
+    else if (key.dstIntendedFormatIsAlpha)
+    {
+        ss << "    out_rgb = vec3(0.0);\n";
+    }
     ss << "    var out_a = srcValue.a;\n";
     if (!key.dstIntentedFormatHasAlphaBits)
     {
@@ -813,6 +825,9 @@ angle::Result UtilsWgpu::copyImage(ContextWgpu *context,
     key.srcComponentType                   = srcFormat.componentType;
     key.dstActualFormatID                  = dstActualFormatID;
     key.dstIntentedFormatHasAlphaBits      = dstIntendedFormat.alphaBits != 0;
+    key.dstIntendedFormatIsLuminance       = dstIntendedFormat.luminanceBits != 0;
+    key.dstIntendedFormatIsAlpha =
+        dstIntendedFormat.isLUMA() && dstIntendedFormat.luminanceBits == 0;
     key.premultiplyAlpha                   = premultiplyAlpha;
     key.unmultiplyAlpha                    = unmultiplyAlpha;
     key.srcFlipY                           = srcFlipY;
