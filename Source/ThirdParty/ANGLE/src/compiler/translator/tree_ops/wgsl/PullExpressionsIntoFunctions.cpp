@@ -56,6 +56,41 @@ const TType *GetHelperType(const TType &type, std::optional<TQualifier> qualifie
     return newType;
 }
 
+// Returns whether the l-value |expr| is a component of a vector, a swizzle or an index of a vector,
+// whose address WGSL can't take.
+bool IsVectorComponent(TIntermTyped *expr)
+{
+    while (true)
+    {
+        if (expr->getAsSwizzleNode())
+        {
+            return true;
+        }
+        TIntermBinary *binary = expr->getAsBinaryNode();
+        if (!binary)
+        {
+            return false;
+        }
+        switch (binary->getOp())
+        {
+            case EOpIndexDirect:
+            case EOpIndexIndirect:
+                if (binary->getLeft()->getType().isVector() &&
+                    !binary->getLeft()->getType().isArray())
+                {
+                    return true;
+                }
+                break;
+            case EOpIndexDirectStruct:
+            case EOpIndexDirectInterfaceBlock:
+                break;
+            default:
+                return false;
+        }
+        expr = binary->getLeft();
+    }
+}
+
 class PullExpressionsIntoFunctionsTraverser : public TIntermTraverser
 {
   public:
@@ -178,6 +213,13 @@ class PullExpressionsIntoFunctionsTraverser : public TIntermTraverser
                 // temporaries.
                 TQualifier q = argRootVariable->getType().getQualifier();
                 if (q != EvqTemporary && !IsParam(q))
+                {
+                    foundIncompatibleOutparam = true;
+                    break;
+                }
+                // WGSL can't take the address of a component of a vector, so the arguments that
+                // are components are passed through temporaries.
+                if (IsVectorComponent(aggregate->getChildNode(i)->getAsTyped()))
                 {
                     foundIncompatibleOutparam = true;
                     break;
@@ -356,27 +398,73 @@ class PullExpressionsIntoFunctionsTraverser : public TIntermTraverser
 
             if (paramQ == EvqParamInOut || paramQ == EvqParamOut)
             {
+                // WGSL can't take the address of a component of a vector, so if the argument is
+                // one, save a pointer to the vector, and access the component through it. The
+                // index of a component is saved too, as it can have side effects.
+                TIntermTyped *pointee            = arg;
+                const TVector<uint32_t> *swizzle = nullptr;
+                TIntermTyped *componentIndex     = nullptr;
+                if (TIntermSwizzle *swizzleNode = arg->getAsSwizzleNode())
+                {
+                    swizzle = &swizzleNode->getSwizzleOffsets();
+                    pointee = swizzleNode->getOperand();
+                }
+                else if (IsVectorComponent(arg))
+                {
+                    TIntermBinary *indexNode = arg->getAsBinaryNode();
+                    ASSERT(indexNode);
+                    pointee        = indexNode->getLeft();
+                    componentIndex = indexNode->getRight();
+                    if (!componentIndex->getAsConstantUnion())
+                    {
+                        TVariable *indexVar = CreateTempVariable(
+                            mSymbolTable, &componentIndex->getType(), EvqTemporary);
+                        initSequence.push_back(
+                            CreateTempInitDeclarationNode(indexVar, componentIndex));
+                        componentIndex = new TIntermSymbol(indexVar);
+                    }
+                }
+                ASSERT(!IsVectorComponent(pointee));
+
                 // If inout-param, save pointer to argument. Otherwise we may evaluate arg twice,
                 // and even though arg must be an l-value, it can still have side effects (e.g. in
                 // x[i++] = ...);
-                TVariable *newArgPtr =
-                    CreateTempVariable(mSymbolTable, &param->getType(), EvqTemporary);
+                const TType *pointeeType = GetHelperType(pointee->getType(), EvqTemporary);
+                TVariable *newArgPtr     = CreateTempVariable(mSymbolTable, pointeeType);
                 TFunction *getPointerFunc =
                     new TFunction(mSymbolTable, ImmutableString("ANGLE_takePointer"),
-                                  SymbolType::AngleInternal, &param->getType(), false);
+                                  SymbolType::AngleInternal, pointeeType, false);
                 getPointerFunc->addParameter(
-                    CreateTempVariable(mSymbolTable, &param->getType(), EvqParamInOut));
-                TIntermSequence *getPointerCallArgs = new TIntermSequence({arg});
+                    CreateTempVariable(mSymbolTable, pointeeType, EvqParamInOut));
+                TIntermSequence *getPointerCallArgs = new TIntermSequence({pointee});
                 TIntermAggregate *getPointerCall =
                     TIntermAggregate::CreateRawFunctionCall(*getPointerFunc, getPointerCallArgs);
                 // temp_ptr = &arg; (argument should only reference global variables)
                 initSequence.push_back(CreateTempInitDeclarationNode(newArgPtr, getPointerCall));
+
+                // The argument, through the pointer. (The traverser will see the pointer variable
+                // and automatically dereference it.)
+                auto argThroughPointer = [&]() -> TIntermTyped * {
+                    TIntermTyped *pointer = new TIntermSymbol(newArgPtr);
+                    if (swizzle)
+                    {
+                        return new TIntermSwizzle(pointer, *swizzle);
+                    }
+                    if (componentIndex)
+                    {
+                        return new TIntermBinary(componentIndex->getAsConstantUnion()
+                                                     ? EOpIndexDirect
+                                                     : EOpIndexIndirect,
+                                                 pointer, componentIndex->deepCopy());
+                    }
+                    return pointer;
+                };
+
                 if (paramQ == EvqParamInOut)
                 {
-                    // temp = *temp_ptr; (The traverser will see the pointer variable and
-                    // automatically dereference it.)
+                    // temp = *temp_ptr;
                     initSequence.push_back(
-                        CreateTempInitDeclarationNode(newArg, new TIntermSymbol(newArgPtr)));
+                        CreateTempInitDeclarationNode(newArg, argThroughPointer()));
                 }
                 else
                 {
@@ -389,7 +477,7 @@ class PullExpressionsIntoFunctionsTraverser : public TIntermTraverser
                 // After the function call:
                 // *temp_ptr = temp;
                 finishSequence.push_back(
-                    CreateTempAssignmentNode(newArgPtr, new TIntermSymbol(newArg)));
+                    new TIntermBinary(EOpAssign, argThroughPointer(), new TIntermSymbol(newArg)));
             }
             else if (paramQ == EvqParamIn || paramQ == EvqParamConst)
             {

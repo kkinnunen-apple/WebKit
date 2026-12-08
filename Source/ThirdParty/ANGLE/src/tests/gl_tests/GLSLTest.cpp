@@ -30304,6 +30304,32 @@ TEST_P(GLSLBuiltInTest, MatrixCompMult)
                                               196, 225, 256);)");
 }
 
+// Test the out and inout arguments that are components of vectors, of locals and of globals.
+TEST_P(GLSLBuiltInTest, OutArgumentsThatAreVectorComponents)
+{
+    testStatements(R"(
+    vec4 v = vec4(1, 2, 3, 4) * one;
+    setToTwice(v.y, 5.0);
+    ok = ok && v == vec4(1, 10, 3, 4);
+    setToTwice(v[3], 1.5);
+    ok = ok && v == vec4(1, 10, 3, 3);
+    doubleIt(v.z);
+    ok = ok && v == vec4(1, 10, 6, 3);
+    doubleIt(v[0]);
+    ok = ok && v == vec4(2, 10, 6, 3);
+    setToTwice(g.x, 2.0);
+    doubleIt(g.x);
+    ok = ok && g == vec2(8, 0);
+    swap(v.xw, g);
+    ok = ok && v == vec4(8, 10, 6, 0) && g == vec2(2, 3);)",
+                   R"(
+vec2 g = vec2(0);
+void setToTwice(out float x, float y) { x = 2.0 * y; }
+void doubleIt(inout float x) { x *= 2.0; }
+void swap(inout vec2 a, inout vec2 b) { vec2 t = a; a = b; b = t; }
+)");
+}
+
 class GLSLBuiltInTest_ES3 : public GLSLBuiltInTest
 {};
 
@@ -30385,6 +30411,26 @@ TEST_P(GLSLBuiltInTest_ES3, MixWithBoolSelector)
     ok = ok && mix(vec3(1, 2, 3) * one, vec3(4, 5, 6), bvec3(f, t, f)) == vec3(1, 5, 3);
     ok = ok && mix(vec4(1, 2, 3, 4) * one, vec4(5, 6, 7, 8), bvec4(t, f, f, t)) == vec4(5, 2, 3, 8);
     ok = ok && mix(vec4(1, 2, 3, 4) * one, vec4(5, 6, 7, 8), bvec4(f)) == vec4(1, 2, 3, 4);)");
+}
+
+// Test the out and inout arguments that are components of vectors indexed dynamically, whose
+// indices are evaluated once.
+TEST_P(GLSLBuiltInTest_ES3, OutArgumentsThatAreDynamicallyIndexedVectorComponents)
+{
+    testESSL3Statements(R"(
+    vec4 v = vec4(1, 2, 3, 4) * one;
+    int i = ione;
+    setToTwice(v[i], 5.0);
+    ok = ok && v == vec4(1, 10, 3, 4);
+    doubleIt(v[i++]);
+    ok = ok && v == vec4(1, 20, 3, 4) && i == 2;
+    vec3 a[2] = vec3[2](vec3(1), vec3(2) * one);
+    doubleIt(a[ione][i--]);
+    ok = ok && a[1] == vec3(2, 2, 4) && a[0] == vec3(1) && i == 1;)",
+                        R"(
+void setToTwice(out float x, float y) { x = 2.0 * y; }
+void doubleIt(inout float x) { x *= 2.0; }
+)");
 }
 
 // Test that == and != of uvecs compare the whole vectors.
