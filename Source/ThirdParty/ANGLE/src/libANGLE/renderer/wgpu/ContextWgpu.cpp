@@ -362,9 +362,7 @@ void ContextWgpu::invalidateIndexBuffer()
 
 void ContextWgpu::invalidateCurrentTextures()
 {
-    ProgramExecutableWgpu *executableWgpu = webgpu::GetImpl(mState.getProgramExecutable());
-    executableWgpu->markSamplerBindingsDirty();
-    mDirtyBits.set(DIRTY_BIT_BIND_GROUPS);
+    mDirtyBits.set(DIRTY_BIT_TEXTURES);
 }
 
 angle::Result ContextWgpu::getIncompleteTexture(const gl::Context *context,
@@ -1609,14 +1607,14 @@ angle::Result ContextWgpu::setupDraw(const gl::Context *context,
     }
 
     ProgramExecutableWgpu *executableWgpu = webgpu::GetImpl(mState.getProgramExecutable());
-    if (executableWgpu->hasDirtySamplerBindings())
+    if (mDirtyBits.test(DIRTY_BIT_TEXTURES))
     {
         // The bind group of the samplers binds the incomplete textures. Creating one uploads its
         // contents, which ends the render pass, so they are created before the draw records into
         // the render pass.
         ANGLE_TRY(executableWgpu->ensureIncompleteTexturesCreated(context, this));
     }
-    if (executableWgpu->checkDirtyUniforms() || executableWgpu->hasDirtySamplerBindings())
+    if (executableWgpu->checkDirtyUniforms())
     {
         mDirtyBits.set(DIRTY_BIT_BIND_GROUPS);
     }
@@ -1709,6 +1707,9 @@ angle::Result ContextWgpu::setupDraw(const gl::Context *context,
                         // for a future indexed draw call when we know what index type to use
                         reAddDirtyIndexBufferBit = true;
                     }
+                    break;
+                case DIRTY_BIT_TEXTURES:
+                    ANGLE_TRY(handleDirtyTextures(context, &dirtyBitIter));
                     break;
                 case DIRTY_BIT_DRIVER_UNIFORMS:
                     ANGLE_TRY(handleDirtyDriverUniforms(&dirtyBitIter));
@@ -2037,10 +2038,9 @@ angle::Result ContextWgpu::handleDirtyBindGroups(const gl::Context *context,
     ANGLE_TRY(executableWgpu->updateUniformsAndGetBindGroup(this, &defaultUniformBindGroup));
     mCommandBuffer.setBindGroup(sh::kDefaultUniformBlockBindGroup, defaultUniformBindGroup);
 
-    webgpu::BindGroupHandle samplerAndTextureBindGroup;
-    ANGLE_TRY(
-        executableWgpu->getSamplerAndTextureBindGroup(context, this, &samplerAndTextureBindGroup));
-    mCommandBuffer.setBindGroup(sh::kTextureAndSamplerBindGroup, samplerAndTextureBindGroup);
+    // The texture bind group is looked up by handleDirtyTextures().
+    ASSERT(mSamplerAndTextureBindGroup);
+    mCommandBuffer.setBindGroup(sh::kTextureAndSamplerBindGroup, mSamplerAndTextureBindGroup);
 
     // Creating the driver uniform bind group is handled by handleDirtyDriverUniforms().
     mCommandBuffer.setBindGroup(sh::kDriverUniformBindGroup, mDriverUniformsBindGroup);
@@ -2049,6 +2049,23 @@ angle::Result ContextWgpu::handleDirtyBindGroups(const gl::Context *context,
     ANGLE_TRY(executableWgpu->getUniformBlockBindGroup(this, &uniformBlockBindGroup));
     mCommandBuffer.setBindGroup(sh::kUniformBlockBindGroup, uniformBlockBindGroup);
 
+    return angle::Result::Continue;
+}
+
+angle::Result ContextWgpu::handleDirtyTextures(const gl::Context *context,
+                                               DirtyBits::Iterator *dirtyBitsIterator)
+{
+    // The bind group of the context is looked up again whenever the textures of its texture units
+    // or the texture units of the samplers change, as the program, which keeps the bind groups, can
+    // be used by other contexts with their own textures in between.
+    ProgramExecutableWgpu *executableWgpu = webgpu::GetImpl(mState.getProgramExecutable());
+    webgpu::BindGroupHandle bindGroup;
+    ANGLE_TRY(executableWgpu->getSamplerAndTextureBindGroup(context, this, &bindGroup));
+    if (bindGroup != mSamplerAndTextureBindGroup)
+    {
+        mSamplerAndTextureBindGroup = std::move(bindGroup);
+        dirtyBitsIterator->setLaterBit(DIRTY_BIT_BIND_GROUPS);
+    }
     return angle::Result::Continue;
 }
 

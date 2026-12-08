@@ -710,6 +710,7 @@ void ImageHelper::resetImage()
 void ImageHelper::onTextureChanged()
 {
     mTextureViews.clear();
+    mTextureLifetime = mTexture ? std::make_shared<char>() : nullptr;
 }
 
 angle::Result ImageHelper::flushSingleLevelUpdatesBeforeCopy(ContextWgpu *contextWgpu,
