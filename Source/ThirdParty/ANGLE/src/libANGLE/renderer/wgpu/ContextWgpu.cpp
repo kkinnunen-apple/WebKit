@@ -1081,8 +1081,22 @@ angle::Result ContextWgpu::syncState(const gl::Context *context,
             case gl::state::DIRTY_BIT_RENDERBUFFER_BINDING:
                 break;
             case gl::state::DIRTY_BIT_VERTEX_ARRAY_BINDING:
+            {
+                // The vertex array that is bound now syncs only the attributes that changed since
+                // its last sync. Its other attributes, its vertex buffers and its index buffer
+                // replace those of the previous vertex array here.
+                VertexArrayWgpu *vertexArrayWgpu =
+                    GetImplAs<VertexArrayWgpu>(glState.getVertexArray());
+                for (size_t attribIndex = 0; attribIndex < gl::MAX_VERTEX_ATTRIBS; ++attribIndex)
+                {
+                    setVertexAttribute(attribIndex,
+                                       vertexArrayWgpu->getVertexAttribute(attribIndex));
+                }
+                invalidateVertexBuffers();
+                invalidateIndexBuffer();
                 invalidateCurrentRenderPipeline();
                 break;
+            }
             case gl::state::DIRTY_BIT_DRAW_INDIRECT_BUFFER_BINDING:
                 break;
             case gl::state::DIRTY_BIT_DISPATCH_INDIRECT_BUFFER_BINDING:

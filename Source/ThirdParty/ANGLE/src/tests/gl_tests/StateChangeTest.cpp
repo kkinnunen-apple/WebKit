@@ -16054,6 +16054,321 @@ TEST_P(StateChangeTestES3, PolygonOffsetFactorAndWinding)
     EXPECT_PIXEL_RECT_EQ(1, 1, 30, 30, GLColor::green);
 }
 
+// Test that binding another vertex array object draws with its attributes, its vertex buffers and
+// its index buffer, and not with those of the vertex array object bound before.
+TEST_P(StateChangeTestES3, VertexArrayObjectSwitch)
+{
+    constexpr char kVS[] = R"(#version 300 es
+precision highp float;
+in vec2 position;
+in vec4 color;
+out vec4 vColor;
+void main()
+{
+    gl_Position = vec4(position, 0, 1);
+    vColor = color;
+})";
+    constexpr char kFS[] = R"(#version 300 es
+precision highp float;
+in vec4 vColor;
+out vec4 colorOut;
+void main()
+{
+    colorOut = vColor;
+})";
+    ANGLE_GL_PROGRAM(program, kVS, kFS);
+    glUseProgram(program);
+    const GLint positionLoc = glGetAttribLocation(program, "position");
+    const GLint colorLoc    = glGetAttribLocation(program, "color");
+    ASSERT_NE(-1, positionLoc);
+    ASSERT_NE(-1, colorLoc);
+
+    // The default vertex array, with client arrays: four-component positions, and normalized
+    // byte colors, which is synced at a draw before the vertex array objects are bound.
+    const std::array<GLfloat, 16> fullPositions = {-1, -1, 0, 1, 1, -1, 0, 1,
+                                                   -1, 1,  0, 1, 1, 1,  0, 1};
+    const std::array<GLColor, 4> fullColors = {GLColor::yellow, GLColor::yellow, GLColor::yellow,
+                                               GLColor::yellow};
+    glVertexAttribPointer(positionLoc, 4, GL_FLOAT, GL_FALSE, 0, fullPositions.data());
+    glEnableVertexAttribArray(positionLoc);
+    glVertexAttribPointer(colorLoc, 4, GL_UNSIGNED_BYTE, GL_TRUE, 0, fullColors.data());
+    glEnableVertexAttribArray(colorLoc);
+    auto drawDefault = [&]() {
+        glBindVertexArray(0);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    };
+    glClearColor(0, 0, 1, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    drawDefault();
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::yellow);
+
+    // The left half: float positions and float colors in two buffers, and 16-bit indices.
+    const std::array<GLfloat, 8> leftPositions = {-1, -1, 0, -1, -1, 1, 0, 1};
+    const std::array<GLfloat, 16> leftColors   = {1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1};
+    const std::array<GLushort, 6> leftIndices  = {0, 1, 2, 2, 1, 3};
+    GLBuffer leftPositionBuffer;
+    glBindBuffer(GL_ARRAY_BUFFER, leftPositionBuffer);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(leftPositions), leftPositions.data(), GL_STATIC_DRAW);
+    GLBuffer leftColorBuffer;
+    glBindBuffer(GL_ARRAY_BUFFER, leftColorBuffer);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(leftColors), leftColors.data(), GL_STATIC_DRAW);
+
+    GLVertexArray leftVertexArray;
+    glBindVertexArray(leftVertexArray);
+    GLBuffer leftIndexBuffer;
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, leftIndexBuffer);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(leftIndices), leftIndices.data(), GL_STATIC_DRAW);
+    glBindBuffer(GL_ARRAY_BUFFER, leftPositionBuffer);
+    glVertexAttribPointer(positionLoc, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+    glEnableVertexAttribArray(positionLoc);
+    glBindBuffer(GL_ARRAY_BUFFER, leftColorBuffer);
+    glVertexAttribPointer(colorLoc, 4, GL_FLOAT, GL_FALSE, 0, nullptr);
+    glEnableVertexAttribArray(colorLoc);
+
+    // The right half: interleaved float positions and normalized byte colors in one buffer with
+    // an offset, and 32-bit indices at an offset.
+    struct Vertex
+    {
+        GLfloat position[2];
+        GLubyte color[4];
+    };
+    const std::array<Vertex, 5> rightVertices = {{{{0, 0}, {0, 0, 0, 0}},
+                                                  {{0, -1}, {0, 255, 0, 255}},
+                                                  {{1, -1}, {0, 255, 0, 255}},
+                                                  {{0, 1}, {0, 255, 0, 255}},
+                                                  {{1, 1}, {0, 255, 0, 255}}}};
+    const std::array<GLuint, 7> rightIndices  = {9, 0, 1, 2, 2, 1, 3};
+    GLVertexArray rightVertexArray;
+    glBindVertexArray(rightVertexArray);
+    GLBuffer rightVertexBuffer;
+    glBindBuffer(GL_ARRAY_BUFFER, rightVertexBuffer);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(rightVertices), rightVertices.data(), GL_STATIC_DRAW);
+    glVertexAttribPointer(positionLoc, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex),
+                          reinterpret_cast<const void *>(sizeof(Vertex)));
+    glEnableVertexAttribArray(positionLoc);
+    glVertexAttribPointer(colorLoc, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(Vertex),
+                          reinterpret_cast<const void *>(sizeof(Vertex) + offsetof(Vertex, color)));
+    glEnableVertexAttribArray(colorLoc);
+    GLBuffer rightIndexBuffer;
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, rightIndexBuffer);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(rightIndices), rightIndices.data(),
+                 GL_STATIC_DRAW);
+
+    const int w = getWindowWidth();
+    const int h = getWindowHeight();
+
+    // The indices of the right vertex array index its vertex buffer from the vertex 1, as its
+    // attributes start at the vertex 1 of the buffer.
+    auto drawRight = [&]() {
+        glBindVertexArray(rightVertexArray);
+        glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, reinterpret_cast<const void *>(4));
+    };
+    auto drawLeft = [&]() {
+        glBindVertexArray(leftVertexArray);
+        glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, nullptr);
+    };
+
+    glClearColor(0, 0, 1, 1);
+    for (int order = 0; order < 2; ++order)
+    {
+        glClear(GL_COLOR_BUFFER_BIT);
+        if (order == 0)
+        {
+            drawLeft();
+            drawRight();
+        }
+        else
+        {
+            drawRight();
+            drawLeft();
+        }
+        ASSERT_GL_NO_ERROR();
+        EXPECT_PIXEL_RECT_EQ(0, 0, w / 2, h, GLColor::red);
+        EXPECT_PIXEL_RECT_EQ(w / 2, 0, w / 2, h, GLColor::green);
+    }
+
+    // Draw arrays with each vertex array, and again with the first one after the second one.
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBindVertexArray(rightVertexArray);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    glBindVertexArray(leftVertexArray);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    glBindVertexArray(rightVertexArray);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, w / 2, h, GLColor::red);
+    EXPECT_PIXEL_RECT_EQ(w / 2, 0, w / 2, h, GLColor::green);
+
+    // The default vertex array, with client arrays of other formats and strides, which it
+    // synced at an earlier draw, after the vertex array objects.
+    glBindVertexArray(0);
+    glClear(GL_COLOR_BUFFER_BIT);
+    drawDefault();
+    drawLeft();
+    glBindVertexArray(0);
+    drawDefault();
+    drawRight();
+    glBindVertexArray(0);
+    drawDefault();
+    drawLeft();
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, w / 2, h, GLColor::red);
+    EXPECT_PIXEL_RECT_EQ(w / 2, 0, w / 2, h, GLColor::yellow);
+}
+
+namespace
+{
+constexpr char kVertexArrayUniformColorFS[] = R"(#version 300 es
+precision highp float;
+uniform vec4 color;
+out vec4 colorOut;
+void main()
+{
+    colorOut = color;
+})";
+}  // namespace
+
+// Test that binding another vertex array object whose element array buffer has the same index
+// type draws with the indices of its element array buffer.
+TEST_P(StateChangeTestES3, VertexArrayObjectSwitchSameIndexType)
+{
+    ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Simple(), kVertexArrayUniformColorFS);
+    glUseProgram(program);
+    const GLint positionLoc = glGetAttribLocation(program, essl3_shaders::PositionAttrib());
+    const GLint colorLoc    = glGetUniformLocation(program, "color");
+    ASSERT_NE(-1, positionLoc);
+    ASSERT_NE(-1, colorLoc);
+
+    // The vertices of the left half, then those of the right half.
+    const std::array<GLfloat, 16> positions = {-1, -1, 0, -1, -1, 1, 0, 1,
+                                               0,  -1, 1, -1, 0,  1, 1, 1};
+    GLBuffer vertexBuffer;
+    glBindBuffer(GL_ARRAY_BUFFER, vertexBuffer);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(positions), positions.data(), GL_STATIC_DRAW);
+
+    std::array<GLVertexArray, 2> vertexArrays;
+    std::array<GLBuffer, 2> indexBuffers;
+    for (GLushort half = 0; half < 2; ++half)
+    {
+        const GLushort first                  = half * 4;
+        const std::array<GLushort, 6> indices = {first,
+                                                 static_cast<GLushort>(first + 1),
+                                                 static_cast<GLushort>(first + 2),
+                                                 static_cast<GLushort>(first + 2),
+                                                 static_cast<GLushort>(first + 1),
+                                                 static_cast<GLushort>(first + 3)};
+        glBindVertexArray(vertexArrays[half]);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffers[half]);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices.data(), GL_STATIC_DRAW);
+        glBindBuffer(GL_ARRAY_BUFFER, vertexBuffer);
+        glVertexAttribPointer(positionLoc, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+        glEnableVertexAttribArray(positionLoc);
+    }
+
+    const int w = getWindowWidth();
+    const int h = getWindowHeight();
+    glClearColor(0, 0, 1, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBindVertexArray(vertexArrays[0]);
+    glUniform4f(colorLoc, 1, 0, 0, 1);
+    glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, nullptr);
+    glBindVertexArray(vertexArrays[1]);
+    glUniform4f(colorLoc, 0, 1, 0, 1);
+    glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, nullptr);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, w / 2, h, GLColor::red);
+    EXPECT_PIXEL_RECT_EQ(w / 2, 0, w / 2, h, GLColor::green);
+
+    // Again in the other order, in a new frame.
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, nullptr);
+    glBindVertexArray(vertexArrays[0]);
+    glUniform4f(colorLoc, 1, 0, 0, 1);
+    glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, nullptr);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, w / 2, h, GLColor::red);
+    EXPECT_PIXEL_RECT_EQ(w / 2, 0, w / 2, h, GLColor::green);
+}
+
+// Test that binding a vertex array object that enables fewer attributes, with a program that reads
+// fewer attributes, draws without the attributes of the vertex array object bound before.
+TEST_P(StateChangeTestES3, VertexArrayObjectSwitchFewerAttributes)
+{
+    constexpr char kTwoAttributesVS[] = R"(#version 300 es
+precision highp float;
+in vec2 position;
+in vec4 color;
+out vec4 vColor;
+void main()
+{
+    gl_Position = vec4(position, 0, 1);
+    vColor = color;
+})";
+    constexpr char kTwoAttributesFS[] = R"(#version 300 es
+precision highp float;
+in vec4 vColor;
+out vec4 colorOut;
+void main()
+{
+    colorOut = vColor;
+})";
+    ANGLE_GL_PROGRAM(twoAttributesProgram, kTwoAttributesVS, kTwoAttributesFS);
+    ANGLE_GL_PROGRAM(oneAttributeProgram, essl3_shaders::vs::Simple(), kVertexArrayUniformColorFS);
+    // The position is at the location 0 in both programs.
+    ASSERT_EQ(0, glGetAttribLocation(oneAttributeProgram, essl3_shaders::PositionAttrib()));
+    const GLint positionLoc = glGetAttribLocation(twoAttributesProgram, "position");
+    const GLint colorLoc    = glGetAttribLocation(twoAttributesProgram, "color");
+    ASSERT_EQ(0, positionLoc);
+    ASSERT_NE(-1, colorLoc);
+
+    const std::array<GLfloat, 8> leftPositions  = {-1, -1, 0, -1, -1, 1, 0, 1};
+    const std::array<GLfloat, 8> rightPositions = {0, -1, 1, -1, 0, 1, 1, 1};
+    const std::array<GLColor, 4> colors = {GLColor::red, GLColor::red, GLColor::red, GLColor::red};
+    GLBuffer leftBuffer;
+    glBindBuffer(GL_ARRAY_BUFFER, leftBuffer);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(leftPositions), leftPositions.data(), GL_STATIC_DRAW);
+    GLBuffer rightBuffer;
+    glBindBuffer(GL_ARRAY_BUFFER, rightBuffer);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(rightPositions), rightPositions.data(), GL_STATIC_DRAW);
+    GLBuffer colorBuffer;
+    glBindBuffer(GL_ARRAY_BUFFER, colorBuffer);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(colors), colors.data(), GL_STATIC_DRAW);
+
+    GLVertexArray twoAttributesVertexArray;
+    glBindVertexArray(twoAttributesVertexArray);
+    glBindBuffer(GL_ARRAY_BUFFER, leftBuffer);
+    glVertexAttribPointer(positionLoc, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+    glEnableVertexAttribArray(positionLoc);
+    glBindBuffer(GL_ARRAY_BUFFER, colorBuffer);
+    glVertexAttribPointer(colorLoc, 4, GL_UNSIGNED_BYTE, GL_TRUE, 0, nullptr);
+    glEnableVertexAttribArray(colorLoc);
+
+    GLVertexArray oneAttributeVertexArray;
+    glBindVertexArray(oneAttributeVertexArray);
+    glBindBuffer(GL_ARRAY_BUFFER, rightBuffer);
+    glVertexAttribPointer(positionLoc, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+    glEnableVertexAttribArray(positionLoc);
+
+    const int w = getWindowWidth();
+    const int h = getWindowHeight();
+    glClearColor(0, 0, 1, 1);
+    for (int frame = 0; frame < 2; ++frame)
+    {
+        glClear(GL_COLOR_BUFFER_BIT);
+        glUseProgram(twoAttributesProgram);
+        glBindVertexArray(twoAttributesVertexArray);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+
+        glUseProgram(oneAttributeProgram);
+        glUniform4f(glGetUniformLocation(oneAttributeProgram, "color"), 0, 1, 0, 1);
+        glBindVertexArray(oneAttributeVertexArray);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        ASSERT_GL_NO_ERROR();
+        EXPECT_PIXEL_RECT_EQ(0, 0, w / 2, h, GLColor::red);
+        EXPECT_PIXEL_RECT_EQ(w / 2, 0, w / 2, h, GLColor::green);
+    }
+}
+
 ANGLE_INSTANTIATE_TEST_ES2(StateChangeTest);
 ANGLE_INSTANTIATE_TEST_ES2(LineLoopStateChangeTest);
 ANGLE_INSTANTIATE_TEST_ES2(StateChangeRenderTest);
