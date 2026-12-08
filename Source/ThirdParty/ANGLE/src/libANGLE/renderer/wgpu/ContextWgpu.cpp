@@ -173,6 +173,7 @@ ContextWgpu::~ContextWgpu() {}
 void ContextWgpu::onDestroy(const gl::Context *context)
 {
     mIncompleteTextures.onDestroy(context);
+    mSamplerCache.clear();
     mImageLoadContext = {};
 }
 
@@ -373,6 +374,16 @@ angle::Result ContextWgpu::getIncompleteTexture(const gl::Context *context,
 {
     // The textures are not multisampled: the backend doesn't expose multisampled textures.
     return mIncompleteTextures.getIncompleteTexture(context, type, format, nullptr, textureOut);
+}
+
+webgpu::SamplerHandle ContextWgpu::getSampler(const gl::SamplerState &samplerState)
+{
+    return getSampler(gl_wgpu::GetWgpuSamplerDesc(&samplerState));
+}
+
+webgpu::SamplerHandle ContextWgpu::getSampler(const WGPUSamplerDescriptor &desc)
+{
+    return mSamplerCache.getSampler(webgpu::GetProcs(this), getDevice(), desc);
 }
 
 void ContextWgpu::invalidateDriverUniforms()

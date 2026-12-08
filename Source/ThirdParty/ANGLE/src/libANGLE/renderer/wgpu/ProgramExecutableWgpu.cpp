@@ -213,11 +213,7 @@ angle::Result ProgramExecutableWgpu::getSamplerAndTextureBindGroup(
                     sampler ? &sampler->getSamplerState() : &texture->getSamplerState();
                 TextureWgpu *textureWgpu = webgpu::GetImpl(texture);
 
-                // TODO(anglebug.com/389145696): potentially cache sampler.
-                WGPUSamplerDescriptor sampleDesc  = gl_wgpu::GetWgpuSamplerDesc(samplerState);
-                webgpu::GetPerfCounters().samplers++;
-                webgpu::SamplerHandle wgpuSampler = webgpu::SamplerHandle::Acquire(
-                    wgpu, wgpu->deviceCreateSampler(contextWgpu->getDevice().get(), &sampleDesc));
+                webgpu::SamplerHandle wgpuSampler = contextWgpu->getSampler(*samplerState);
                 samplers.push_back(wgpuSampler);
 
                 WGPUBindGroupEntry samplerBindGroupEntry = WGPU_BIND_GROUP_ENTRY_INIT;
