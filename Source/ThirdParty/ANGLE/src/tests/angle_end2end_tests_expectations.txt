@@ -3109,8 +3109,6 @@
 42267264 GLES : FramebufferFormatsTest.Renderbuffer_BGRA_EXT/* = SKIP
 42267264 GLES : FramebufferFormatsTest.Renderbuffer_BGRA8_EXT/* = SKIP
 
-// WebGPU does not support BGRA
-42267264 WGPU : ClearTest.*BGRA* = SKIP
 // WebGPU error BufferOffset (5242862) is not a multiple of 4.
 496503799 WGPU : BufferDataTest.UnalignedVertexAttribPointer/* = SKIP
 

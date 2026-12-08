@@ -289,6 +289,9 @@ void GenerateCaps(const WGPULimits &limitsWgpu,
 
     glExtensions->textureStorageEXT = true;
     glExtensions->rgb8Rgba8OES      = true;
+    // BGRA_EXT and BGRA8_EXT are BGRA8Unorm textures, which WebGPU samples, renders to and copies
+    // without an optional feature.
+    glExtensions->textureFormatBGRA8888EXT = true;
 
     glExtensions->EGLImageOES                  = true;
     glExtensions->EGLImageExternalOES          = true;
