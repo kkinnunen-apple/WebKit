@@ -2785,8 +2785,12 @@
 42267100 WGPU : GLSLTest.ConstInSamplerParameter/* = SKIP
 42267100 WGPU : GLSLTest.ConstSamplerParameterAsArgument/* = SKIP
 42267100 AST WGPU : GLSLTestNoValidation.DepthRangeUniforms/* = SKIP
+// The image of a texture is created again without the contents of its levels when a level is added.
 42266907 WGPU : IncompleteTextureTest.IncompleteTexture2D/* = SKIP
-42266907 WGPU : IncompleteTextureTest.UpdateTexture/* = SKIP
+// Integer and shadow samplers are not supported.
+42266907 WGPU : IncompleteTextureTestES3.IntegerType/* = SKIP
+42266907 WGPU : IncompleteTextureTestES3.UnsignedIntegerType/* = SKIP
+42266907 WGPU : IncompleteTextureTestES3.ShadowType/* = SKIP
 42266907 WGPU : IndexBufferOffsetTest.DrawWithSameBufferButDifferentModes/* = SKIP
 577894829 WGPU : IndexBufferOffsetTest.StaticToDynamicDifferentIndexTypes/* = SKIP
 42266907 WGPU : IndexBufferOffsetTest.UInt8Index/* = SKIP

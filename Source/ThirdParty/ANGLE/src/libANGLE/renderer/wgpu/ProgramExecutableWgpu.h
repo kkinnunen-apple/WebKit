@@ -33,7 +33,12 @@ class ProgramExecutableWgpu : public ProgramExecutableImpl
 
     angle::Result updateUniformsAndGetBindGroup(ContextWgpu *context,
                                                 webgpu::BindGroupHandle *outBindGroup);
-    angle::Result getSamplerAndTextureBindGroup(ContextWgpu *contextWgpu,
+    // Creates the incomplete textures that the samplers sample instead of the textures that are not
+    // sampler complete (see getSamplerAndTextureBindGroup()). Creating one ends the render pass.
+    angle::Result ensureIncompleteTexturesCreated(const gl::Context *context,
+                                                  ContextWgpu *contextWgpu);
+    angle::Result getSamplerAndTextureBindGroup(const gl::Context *context,
+                                                ContextWgpu *contextWgpu,
                                                 webgpu::BindGroupHandle *outBindGroup);
 
     angle::Result resizeUniformBlockMemory(const gl::ShaderMap<size_t> &requiredBufferSize);

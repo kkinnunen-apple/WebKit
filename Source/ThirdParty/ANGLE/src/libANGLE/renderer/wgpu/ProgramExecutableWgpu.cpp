@@ -122,7 +122,37 @@ angle::Result ProgramExecutableWgpu::updateUniformsAndGetBindGroup(
     return angle::Result::Continue;
 }
 
+angle::Result ProgramExecutableWgpu::ensureIncompleteTexturesCreated(const gl::Context *context,
+                                                                     ContextWgpu *contextWgpu)
+{
+    const gl::ActiveTexturesCache &completeTextures =
+        contextWgpu->getState().getActiveTexturesCache();
+    for (const gl::SamplerBinding &samplerBinding : mExecutable->getSamplerBindings())
+    {
+        if (samplerBinding.format == gl::SamplerFormat::Shadow)
+        {
+            // Shadow samplers are not supported yet (see getSamplerAndTextureBindGroup()).
+            continue;
+        }
+        for (uint32_t arrayElement = 0; arrayElement < samplerBinding.textureUnitsCount;
+             ++arrayElement)
+        {
+            GLuint textureUnit = samplerBinding.getTextureUnit(
+                mExecutable->getSamplerBoundTextureUnits(), arrayElement);
+            if (!completeTextures[textureUnit])
+            {
+                gl::Texture *incompleteTexture = nullptr;
+                ANGLE_TRY(contextWgpu->getIncompleteTexture(context, samplerBinding.textureType,
+                                                            samplerBinding.format,
+                                                            &incompleteTexture));
+            }
+        }
+    }
+    return angle::Result::Continue;
+}
+
 angle::Result ProgramExecutableWgpu::getSamplerAndTextureBindGroup(
+    const gl::Context *context,
     ContextWgpu *contextWgpu,
     webgpu::BindGroupHandle *outBindGroup)
 {
@@ -161,20 +191,24 @@ angle::Result ProgramExecutableWgpu::getSamplerAndTextureBindGroup(
                 gl::Texture *texture = completeTextures[textureUnit];
                 gl::Sampler *sampler = contextWgpu->getState().getSampler(textureUnit);
                 uint32_t textureSlot = samplerSlot + 1;
-                if (!texture)
-                {
-                    // TODO(anglebug.com/389145696): no support for incomplete textures.
-                    UNIMPLEMENTED();
-                    return angle::Result::Stop;
-                }
-                const gl::SamplerState *samplerState =
-                    sampler ? &sampler->getSamplerState() : &texture->getSamplerState();
                 if (samplerBinding.format == gl::SamplerFormat::Shadow)
                 {
                     // TODO(anglebug.com/389145696): no support for shadow samplers yet.
                     UNIMPLEMENTED();
                     return angle::Result::Stop;
                 }
+                if (!texture)
+                {
+                    // The OpenGL ES 3.0 specification, sections 2.12.9.4 and 3.9.2.1: a sampler
+                    // whose texture is not complete returns (0, 0, 0, 1). The cache of the active
+                    // textures has no texture for the units whose texture is not sampler complete.
+                    // Sample a complete texture of this value instead, created before the render
+                    // pass of the draw by ensureIncompleteTexturesCreated().
+                    ANGLE_TRY(contextWgpu->getIncompleteTexture(context, samplerBinding.textureType,
+                                                                samplerBinding.format, &texture));
+                }
+                const gl::SamplerState *samplerState =
+                    sampler ? &sampler->getSamplerState() : &texture->getSamplerState();
                 TextureWgpu *textureWgpu = webgpu::GetImpl(texture);
 
                 // TODO(anglebug.com/389145696): potentially cache sampler.

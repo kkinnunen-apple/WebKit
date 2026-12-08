@@ -15,6 +15,7 @@
 #include "common/MemoryBuffer.h"
 #include "image_util/loadimage.h"
 #include "libANGLE/renderer/ContextImpl.h"
+#include "libANGLE/renderer/renderer_utils.h"
 #include "libANGLE/renderer/wgpu/DisplayWgpu.h"
 #include "libANGLE/renderer/wgpu/QueryWgpu.h"
 #include "libANGLE/renderer/wgpu/UtilsWgpu.h"
@@ -371,6 +372,13 @@ class ContextWgpu : public ContextImpl
     // has the size. The contents of the bytes that the resize adds are undefined.
     angle::Result resizeMemoryBuffer(angle::MemoryBuffer *buffer, size_t size);
 
+    // The texture that a sampler of |type| and |format| samples instead of a texture that is not
+    // sampler complete. Creating it uploads its contents, which ends the render pass.
+    angle::Result getIncompleteTexture(const gl::Context *context,
+                                       gl::TextureType type,
+                                       gl::SamplerFormat format,
+                                       gl::Texture **textureOut);
+
     // Driver uniforms are managed by ContextWgpu.
     webgpu::BindGroupLayoutHandle getDriverUniformBindGroupLayout()
     {
@@ -463,7 +471,8 @@ class ContextWgpu : public ContextImpl
                                            DirtyBits::Iterator *dirtyBitsIterator);
     angle::Result handleDirtyIndexBuffer(gl::DrawElementsType indexType,
                                          DirtyBits::Iterator *dirtyBitsIterator);
-    angle::Result handleDirtyBindGroups(DirtyBits::Iterator *dirtyBitsIterator);
+    angle::Result handleDirtyBindGroups(const gl::Context *context,
+                                        DirtyBits::Iterator *dirtyBitsIterator);
     angle::Result handleDirtyDriverUniforms(DirtyBits::Iterator *dirtyBitsIterator);
 
     angle::Result handleDirtyRenderPass(DirtyBits::Iterator *dirtyBitsIterator);
@@ -505,6 +514,8 @@ class ContextWgpu : public ContextImpl
     webgpu::BindGroupHandle mDriverUniformsBindGroup;
 
     webgpu::UtilsWgpu mUtils;
+
+    IncompleteTextureSet mIncompleteTextures;
 
     uint64_t mSubmitSerial = 0;
 
