@@ -2828,8 +2828,6 @@
 // The WGSL translator doesn't translate >> of an integer pipeline input, such as gl_VertexID.
 42267100 WGPU : StateChangeTestES3.BlendFramebufferAttachmentSwitch/* = SKIP
 42267100 WGPU : StateChangeTestES3.DepthTestFramebufferAttachmentSwitch/* = SKIP
-42267100 WGPU : StateChangeTestES3.PolygonOffset/* = SKIP
-42267100 WGPU : StateChangeTestES3.PolygonOffsetFill/* = SKIP
 42267100 WGPU : StateChangeTestES3.SamplerReordering/* = SKIP
 42267100 WGPU : StateChangeTestES3.SamplerSwap/* = SKIP
 42267100 WGPU : StateChangeTestES3.StencilWriteMaskVsDiscard/* = SKIP
