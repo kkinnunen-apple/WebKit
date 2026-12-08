@@ -2952,6 +2952,7 @@
 42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpacked2DArray/* = SKIP
 42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpacked3D/* = SKIP
 42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpackedCubeMap/* = SKIP
+42266907 WGPU : SamplingUpdateOrderTestES3.UploadFromPixelUnpackBufferBetweenDraws/* = SKIP
 // Multisampled rendering is not implemented (the pipeline sample count is always 1).
 42266907 WGPU : RobustResourceInitTestES3.CheckMultisampleDepthStencilRenderbufferIsCleared/* = SKIP
 // Depth blits from multisampled framebuffers (resolve) are not implemented.

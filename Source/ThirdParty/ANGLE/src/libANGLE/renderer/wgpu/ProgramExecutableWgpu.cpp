@@ -353,6 +353,27 @@ angle::Result ProgramExecutableWgpu::getSamplerAndTextureBindGroup(
     return angle::Result::Continue;
 }
 
+void ProgramExecutableWgpu::onTexturesUsedByRenderPass(ContextWgpu *contextWgpu)
+{
+    // The incomplete textures that the units of the textures that are not complete bind are not
+    // updated after their creation.
+    const gl::ActiveTexturesCache &completeTextures =
+        contextWgpu->getState().getActiveTexturesCache();
+    for (const gl::SamplerBinding &samplerBinding : mExecutable->getSamplerBindings())
+    {
+        for (uint32_t arrayElement = 0; arrayElement < samplerBinding.textureUnitsCount;
+             ++arrayElement)
+        {
+            const GLuint textureUnit = samplerBinding.getTextureUnit(
+                mExecutable->getSamplerBoundTextureUnits(), arrayElement);
+            if (gl::Texture *texture = completeTextures[textureUnit])
+            {
+                contextWgpu->onImageUsedByRenderPass(webgpu::GetImpl(texture)->getImage());
+            }
+        }
+    }
+}
+
 angle::Result ProgramExecutableWgpu::getUniformBlockBindGroup(ContextWgpu *contextWgpu,
                                                               webgpu::BindGroupHandle *outBindGroup)
 {

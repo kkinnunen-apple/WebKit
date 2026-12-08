@@ -42,7 +42,7 @@ class ProgramExecutableWgpu : public ProgramExecutableImpl
                                                 webgpu::BindGroupHandle *outBindGroup,
                                                 webgpu::BindGroupDynamicOffsets *outDynamicOffsets);
     // Creates the incomplete textures that the samplers sample instead of the textures that are not
-    // sampler complete (see getSamplerAndTextureBindGroup()). Creating one ends the render pass.
+    // sampler complete (see getSamplerAndTextureBindGroup()). Creating one uploads its contents.
     angle::Result ensureIncompleteTexturesCreated(const gl::Context *context,
                                                   ContextWgpu *contextWgpu);
     // The bind group of the samplers and the textures of the texture units of the state of
@@ -50,6 +50,10 @@ class ProgramExecutableWgpu : public ProgramExecutableImpl
     angle::Result getSamplerAndTextureBindGroup(const gl::Context *context,
                                                 ContextWgpu *contextWgpu,
                                                 webgpu::BindGroupHandle *outBindGroup);
+
+    // Records that the current render pass of |contextWgpu| uses the textures of the texture units
+    // of the samplers, which the bind group of the samplers and the textures binds.
+    void onTexturesUsedByRenderPass(ContextWgpu *contextWgpu);
 
     // The bind group of the buffers of the user uniform blocks, from the indexed uniform buffer
     // bindings of the state. Reuses the last one while the buffers, offsets and sizes are the same.
