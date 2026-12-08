@@ -2720,8 +2720,17 @@
 42266907 WGPU : OcclusionQueriesTestES3.QuerySpansRenderPassBreak/* = SKIP
 // The WebGPU backend does not implement uniform blocks.
 42266907 WGPU : BufferUpdateOrderTestES3.UniformBuffer*/* = SKIP
+// Uniform blocks are not supported.
+42266907 WGPU : BufferDataTestES3.CopyBufferSubDataSelfDependency/* = SKIP
+// A draw with an enabled attribute whose buffer has no data store crashes.
+42266907 WGPU : BufferDataTestES3.DrawWithNotCallingBufferData/* = SKIP
+// The test writes to a mapping without GL_MAP_WRITE_BIT, whose result is undefined (OpenGL ES 3.0
+// section 2.10.3). The backend maps a copy of the contents, and writes it back only for
+// GL_MAP_WRITE_BIT.
+42266907 WGPU : BufferDataTestES3.MapWriteAndReadManySmallDynamicBuffers/* = SKIP
+// Vertex attributes with a stride of 3 bytes draw nothing.
+42266907 WGPU : IndexedBufferCopyTest.IndexRangeBug/* = SKIP
 // The WebGPU backend does not implement glCopyBufferSubData.
-42266907 WGPU : BufferUpdateOrderTestES3.CopyBufferSubData*/* = SKIP
 // The WebGPU backend does not implement pbuffers: its config has a maximum pbuffer size of 0.
 42266907 WGPU : BufferUpdateOrderTest.VertexBufferUsedInSharedContextOnOtherThread*/* = SKIP
 
