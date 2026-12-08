@@ -1521,6 +1521,50 @@ fn sbca()
     EXPECT_TRUE(foundInCode(functionsString.c_str())) << outputCode(SH_WGSL_OUTPUT);
 }
 
+// Test that modf() is a function of the shader for each type, which sets the out parameter to the
+// whole part, trunc(x), and returns the fractional part, x - trunc(x).
+TEST_F(WGSLOutputTest, Modf)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+        precision highp float;
+
+        uniform float f;
+        uniform vec2 v;
+
+        out vec4 color;
+
+        void main()
+        {
+            float i;
+            vec2 i2;
+            float a = modf(f, i);
+            vec2 b = modf(v, i2);
+            color = vec4(a, i, b + i2);
+        })";
+    const std::string &functionsString =
+        R"(fn sbc1(sbc2 : f32, sbc3 : ptr<function, f32>) -> f32
+{
+  ((*sbc3)) = (trunc(sbc2));
+  return (sbc2) - ((*sbc3));
+}
+
+fn sbc4(sbc5 : vec2<f32>, sbc6 : ptr<function, vec2<f32>>) -> vec2<f32>
+{
+  ((*sbc6)) = (trunc(sbc5));
+  return (sbc5) - ((*sbc6));
+}
+)";
+    const std::string &mainString =
+        R"(  var _ua : f32 = (sbc1((ANGLE_defaultUniformBlock)._uf, &_ui));
+  var _ub : vec2<f32> = (sbc4((ANGLE_defaultUniformBlock)._uv, &_ui2));
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(functionsString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(notFoundInCode("modf(")) << outputCode(SH_WGSL_OUTPUT);
+}
+
 TEST_F(WGSLOutputTest, GLFragColorWithUniform)
 {
     const std::string &shaderString =
