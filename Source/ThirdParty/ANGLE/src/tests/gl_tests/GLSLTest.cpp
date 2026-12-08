@@ -30645,6 +30645,17 @@ int bitCountOf(uint x)
 )");
 }
 
+// Test the int constant -2147483648, the minimum of highp ints, which is the result of constant
+// expressions as it has no literal.
+TEST_P(GLSLBuiltInTest_ES3, MinimumIntConstant)
+{
+    testESSL3Statements(R"(
+    int m = int(0x80000000u);
+    ivec2 v = ivec2(-2147483647 - 1, 1);
+    ok = ok && m < -2147483647 * ione && m + 1 == -2147483647 * ione && v.x == m * ione;
+    ok = ok && uint(m) * uone == 0x80000000u && (m ^ ione) == -2147483647;)");
+}
+
 // Test that == and != of uvecs compare the whole vectors.
 TEST_P(GLSLBuiltInTest_ES3, UnsignedVectorEquality)
 {
