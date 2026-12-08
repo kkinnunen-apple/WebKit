@@ -4424,6 +4424,28 @@ fn ANGLE_bitfieldInsert_1(x : vec2<u32>, y : vec2<u32>, z : i32, w : i32) -> vec
     EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
 }
 
+// Test that dFdx() and dFdy() are multiplied by the fragment flip of the driver uniforms, as the
+// backend flips the framebuffer coordinates of WebGPU like gl_FragCoord, and that fwidth() is not.
+TEST_F(WGSLOutputTest, Derivatives)
+{
+    const std::string &shaderString =
+        R"(#extension GL_OES_standard_derivatives : enable
+        precision highp float;
+
+        varying vec2 v;
+
+        void main()
+        {
+            gl_FragColor = vec4(dFdx(v.x), dFdy(v), fwidth(v.y));
+        })";
+    const std::string &mainString =
+        R"(  (ANGLE_output_global.gl_FragColor_) = (vec4<f32>((dpdx((ANGLE_input_global._uv).x)) * ((unpack4x8snorm((ANGLEUniforms).flipXY)).x), (dpdy(ANGLE_input_global._uv)) * ((unpack4x8snorm((ANGLEUniforms).flipXY)).y), fwidth((ANGLE_input_global._uv).y)));
+)";
+    getResources()->OES_standard_derivatives = 1;
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+}
+
 // Test that the shaders that use a construct that the WGSL translator doesn't support fail to
 // compile, with an error that names the construct, instead of producing invalid WGSL.
 TEST_F(WGSLOutputTest, UnsupportedConstructsFailCompilation)
