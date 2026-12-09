@@ -2717,8 +2717,8 @@
 42266907 WGPU : OcclusionQueriesTest.ExcessiveNumberOfQueries/* = SKIP
 42266907 WGPU : OcclusionQueriesTestES3.OcclusionQueryDeleteAfterFailedBeginNoUAF/* = SKIP
 42266907 WGPU : OcclusionQueriesTestES3.QuerySpansRenderPassBreak/* = SKIP
-// A draw with an enabled attribute whose buffer has no data store crashes.
-42266907 WGPU : BufferDataTestES3.DrawWithNotCallingBufferData/* = SKIP
+// Every vertex buffer layout is per-vertex, so the per-instance attributes are not supported.
+42266907 WGPU : BufferDataTestES3.DrawWithPerInstanceVertexBufferWithoutDataStore/* = SKIP
 // The test writes to a mapping without GL_MAP_WRITE_BIT, whose result is undefined (OpenGL ES 3.0
 // section 2.10.3). The backend maps a copy of the contents, and writes it back only for
 // GL_MAP_WRITE_BIT.
@@ -3057,6 +3057,8 @@
 // The Metal backend compiles shaders with the fast math mode, which assumes that there are no
 // infinities.
 0 METAL : GLSLBuiltInTest_ES3.InfinityInExpressions/* = SKIP
+// The Metal backend crashes reading a uniform buffer that has no data store, to convert its block.
+0 METAL : BufferDataTestES3.DrawWithUniformBufferWithoutDataStore/* = SKIP
 // Metal backend doesn't support different sized attachments.
 42261786 METAL : MSRTTES3Test.MultipleLevelsMultisampleMRTDraw2DColor/* = SKIP
 404959030 METAL : BlitFramebufferTest.BlitWithDifferentSizesColorAttachments/* = SKIP

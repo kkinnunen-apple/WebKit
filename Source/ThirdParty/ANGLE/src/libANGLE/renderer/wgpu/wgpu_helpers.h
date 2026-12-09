@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <memory>
 #include <optional>
+#include <vector>
 
 #include "common/MemoryBuffer.h"
 #include "common/span.h"
@@ -440,7 +441,8 @@ class BufferHelper : public angle::NonCopyable
     uint64_t actualSize() const;
 
     // Helper to copy data to a staging buffer and map it. Staging data is cleaned up by the
-    // BufferReadback RAII object.
+    // BufferReadback RAII object. The bytes past the end of the buffer read as zeros, and a buffer
+    // that has no WebGPU buffer, as one without a data store, reads as all zeros.
     angle::Result readDataImmediate(ContextWgpu *context,
                                     size_t offset,
                                     size_t size,
@@ -476,6 +478,8 @@ class BufferHelper : public angle::NonCopyable
 struct BufferReadback
 {
     BufferHelper buffer;
+    // The zeros that a readback of a range past the end of the buffer reads.
+    std::vector<uint8_t> zeros;
     const uint8_t *data = nullptr;
 };
 
