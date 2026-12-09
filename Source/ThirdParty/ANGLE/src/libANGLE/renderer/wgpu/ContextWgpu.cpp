@@ -471,6 +471,13 @@ angle::Result ContextWgpu::getCommandEncoderForImageUpdate(
     return angle::Result::Continue;
 }
 
+angle::Result ContextWgpu::getCommandEncoderForBufferRead(webgpu::CommandEncoderHandle *outHandle)
+{
+    ensureCommandEncoderCreated();
+    *outHandle = mCurrentCommandEncoder;
+    return angle::Result::Continue;
+}
+
 angle::Result ContextWgpu::finish(const gl::Context *context)
 {
     const DawnProcTable *wgpu = webgpu::GetProcs(this);

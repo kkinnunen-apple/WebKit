@@ -347,6 +347,12 @@ class ContextWgpu : public ContextImpl
     angle::Result getCommandEncoderForImageUpdate(const webgpu::ImageHelper *image,
                                                   webgpu::RenderPassClosureReason closureReason,
                                                   webgpu::CommandEncoderHandle *outHandle);
+    // The command encoder for a copy from a buffer to a buffer of the backend, such as the copy of
+    // the data of an upload from a pixel unpack buffer. The copy comes before the commands of the
+    // current render pass, as the render pass begins in the command encoder when it ends. The
+    // render passes don't write to buffers, so the copy reads the contents that the commands
+    // issued so far leave in the buffer.
+    angle::Result getCommandEncoderForBufferRead(webgpu::CommandEncoderHandle *outHandle);
 
     bool hasActiveRenderPass() const { return mRenderPassDesc.has_value(); }
     // The current render pass is the one of the draw framebuffer, which a clear started, and the

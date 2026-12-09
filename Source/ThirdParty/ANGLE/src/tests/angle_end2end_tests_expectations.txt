@@ -2933,17 +2933,8 @@
 42266907 WGPU : RobustResourceInitTestES3.InvalidateSliceOf3DBlendReadback/* = SKIP
 42266907 WGPU : RobustResourceInitTestES3.UploadToNonZeroSliceBlendReadback/* = SKIP
 42266907 WGPU : RobustResourceInitTestES3.UploadToWholeLevelBlendReadback/* = SKIP
-// Uploads from a pixel unpack buffer are dropped (also 3D attachments for the BlendReadback tests).
 42266907 WGPU : RobustResourceInitTestES3.PBOUploadToNonZeroSliceBlendReadback/* = SKIP
-42266907 WGPU : RobustResourceInitTestES3.PBOUploadToNonZeroSliceReadback/* = SKIP
 42266907 WGPU : RobustResourceInitTestES3.PBOUploadToWholeLevelBlendReadback/* = SKIP
-42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleBaseLevelStateChangeWithPBOUnpack/* = SKIP
-42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleMipmapStateChangeWithPBOUnpack/* = SKIP
-42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpacked2D/* = SKIP
-42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpacked2DArray/* = SKIP
-42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpacked3D/* = SKIP
-42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpackedCubeMap/* = SKIP
-42266907 WGPU : SamplingUpdateOrderTestES3.UploadFromPixelUnpackBufferBetweenDraws/* = SKIP
 // Multisampled rendering is not implemented (the pipeline sample count is always 1).
 42266907 WGPU : RobustResourceInitTestES3.CheckMultisampleDepthStencilRenderbufferIsCleared/* = SKIP
 // Depth blits from multisampled framebuffers (resolve) are not implemented.
@@ -2968,7 +2959,13 @@
 // generateMipmap of cube maps blits through 2D views that don't match the cube bind group layout.
 42266907 WGPU : RobustResourceInitTestES3.GenerateMipmapCubeMap/* = SKIP
 // GL_TEXTURE_SWIZZLE_* is not implemented.
+42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleBaseLevelStateChangeWithPBOUnpack/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleMipmapStateChangeWithPBOUnpack/* = SKIP
 42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenInitialized/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpacked2D/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpacked2DArray/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpacked3D/* = SKIP
+42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpackedCubeMap/* = SKIP
 // GL_RASTERIZER_DISCARD is not implemented.
 42266907 WGPU : RobustResourceInitTestES3.RasterizerDiscardDuringInit/* = SKIP
 // copyTexImage2D into GL_ALPHA (stored as R8) reads back red instead of alpha.
