@@ -2785,9 +2785,11 @@
 42267100 WGPU : GLSLTest.ConstInSamplerParameter/* = SKIP
 42267100 WGPU : GLSLTest.ConstSamplerParameterAsArgument/* = SKIP
 42267100 AST WGPU : GLSLTestNoValidation.DepthRangeUniforms/* = SKIP
-// Integer and shadow samplers are not supported.
+// glClearBufferiv() and glClearBufferuiv() clear the integer color attachments to the floats with
+// the bits of the integers instead of the integers.
 42266907 WGPU : IncompleteTextureTestES3.IntegerType/* = SKIP
 42266907 WGPU : IncompleteTextureTestES3.UnsignedIntegerType/* = SKIP
+// Shadow samplers are not supported.
 42266907 WGPU : IncompleteTextureTestES3.ShadowType/* = SKIP
 42266907 WGPU : IndexBufferOffsetTest.DrawWithSameBufferButDifferentModes/* = SKIP
 577894829 WGPU : IndexBufferOffsetTest.StaticToDynamicDifferentIndexTypes/* = SKIP
@@ -2957,11 +2959,8 @@
 42266907 WGPU : RobustResourceInitTestES3.BufferDataRedefinedSameSizeNoData/* = SKIP
 42266907 WGPU : RobustResourceInitTestES3.CubeMapCopySubImageMismatchedFaceRedefine/* = SKIP
 42266907 WGPU : RobustResourceInitTestES3.SparseDrawBuffers/* = SKIP
-// Integer samplers are translated to textureSample, and RGB32I/RGB32UI have no WebGPU format.
-42266907 WGPU : RobustResourceInitTestES3.TextureInit_IntRGB32/* = SKIP
-42266907 WGPU : RobustResourceInitTestES3.TextureInit_IntRGB8/* = SKIP
+// RGB32UI has no WebGPU texture format.
 42266907 WGPU : RobustResourceInitTestES3.TextureInit_UIntRGB32/* = SKIP
-42266907 WGPU : RobustResourceInitTestES3.TextureInit_UIntRGB8/* = SKIP
 // generateMipmap of cube maps blits through 2D views that don't match the cube bind group layout.
 42266907 WGPU : RobustResourceInitTestES3.GenerateMipmapCubeMap/* = SKIP
 // GL_TEXTURE_SWIZZLE_* is not implemented.
@@ -2990,6 +2989,10 @@
 // RGB16UI and RGB32UI have no WebGPU texture format.
 42266907 WGPU : RobustResourceInitTestES3.TexSubImageInitializesRestOfLevel_RGB16UI/* = SKIP
 42266907 WGPU : RobustResourceInitTestES3.TexSubImageInitializesRestOfLevel_RGB32UI/* = SKIP
+42266907 WGPU : Texture2DUnsignedIntegerAlpha1TestES3.TextureRGB16UIImplicitAlpha1/* = SKIP
+42266907 WGPU : Texture2DUnsignedIntegerAlpha1TestES3.TextureRGB32UIImplicitAlpha1/* = SKIP
+// RGB10_A2UI has no WebGPU texture format in the backend.
+42266907 WGPU : IntegerTextureSamplingTestES3.FormatRGB10A2UI/* = SKIP
 
 // SPIR-V compilation error
 384593678 VULKAN : SimpleUniformTestES3.CopyOfUniformsWithArrays/* = SKIP
@@ -3065,6 +3068,9 @@
 0 METAL : GLSLBuiltInTest_ES3.InfinityInExpressions/* = SKIP
 // The Metal backend crashes reading a uniform buffer that has no data store, to convert its block.
 0 METAL : BufferDataTestES3.DrawWithUniformBufferWithoutDataStore/* = SKIP
+// The Metal backend adds the texel offsets of the texture functions of the integer textures
+// incorrectly with MIRRORED_REPEAT, and in the levels other than the base level.
+0 METAL : IntegerTextureSamplingTestES3.Offsets/* = SKIP
 // Metal backend doesn't support different sized attachments.
 42261786 METAL : MSRTTES3Test.MultipleLevelsMultisampleMRTDraw2DColor/* = SKIP
 404959030 METAL : BlitFramebufferTest.BlitWithDifferentSizesColorAttachments/* = SKIP

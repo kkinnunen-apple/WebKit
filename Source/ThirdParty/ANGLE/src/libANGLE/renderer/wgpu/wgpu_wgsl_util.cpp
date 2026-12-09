@@ -6,6 +6,7 @@
 
 #include "libANGLE/renderer/wgpu/wgpu_wgsl_util.h"
 
+#include <algorithm>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -123,44 +124,85 @@ void ReplaceFoundUniformBlockMarker(const std::string &shaderSource,
     currPos = endOfNamePos;
 }
 
+// Replaces `@@@@@@-sampler-index-ANGLE_texture_NAME` with the index of the GL sampler NAME in the
+// samplers of the program, which is the index of its element of the uniform array of the integer
+// sampler state.
+void ReplaceFoundSamplerIndexMarker(const std::string &shaderSource,
+                                    std::string &newSource,
+                                    const std::map<std::string, int> &textureNameToSamplerIndex,
+                                    size_t nextMarker,
+                                    size_t &currPos)
+{
+    newSource.append(shaderSource, currPos, nextMarker - currPos);
+    size_t startOfNamePos = nextMarker + strlen(sh::kSamplerIndexMarker);
+    size_t endOfNamePos   = shaderSource.find(';', startOfNamePos);
+    std::string name      = shaderSource.substr(startOfNamePos, endOfNamePos - startOfNamePos);
+    // The samplers that the program doesn't have are not used, and their textures are removed.
+    auto indexIter  = textureNameToSamplerIndex.find(name);
+    const int index = indexIter != textureNameToSamplerIndex.end() ? indexIter->second : 0;
+    newSource.append(std::to_string(index) + "u");
+    currPos = endOfNamePos;
+}
+
 std::string WgslReplaceMarkers(const std::string &shaderSource,
                                const std::map<std::string, int> &varNameToLocation,
-                               const std::map<std::string, int> &blockNameToIndex)
+                               const std::map<std::string, int> &blockNameToIndex,
+                               const std::map<std::string, int> &textureNameToSamplerIndex)
 {
-    const char *locationMarker = "@location(@@@@@@) ";
-    const char *bindingMarker  = "@group(1) @binding(@@@@@@) var ";
-    const char *blockMarker    = sh::kUniformBlockBindingMarker;
+    const char *locationMarker     = "@location(@@@@@@) ";
+    const char *bindingMarker      = "@group(1) @binding(@@@@@@) var ";
+    const char *blockMarker        = sh::kUniformBlockBindingMarker;
+    const char *samplerIndexMarker = sh::kSamplerIndexMarker;
 
     std::string newSource;
     newSource.reserve(shaderSource.size());
 
-    size_t currPos = 0;
+    // The markers are replaced in the order in which they are in the source. The position of the
+    // next marker of each kind is searched for again when the marker before it is replaced.
+    size_t currPos                = 0;
+    size_t nextLocationMarker     = shaderSource.find(locationMarker);
+    size_t nextBindingMarker      = shaderSource.find(bindingMarker);
+    size_t nextBlockMarker        = shaderSource.find(blockMarker);
+    size_t nextSamplerIndexMarker = shaderSource.find(samplerIndexMarker);
     while (true)
     {
-        size_t nextMarker = shaderSource.find(locationMarker, currPos, strlen(locationMarker));
-        if (nextMarker != std::string::npos)
+        auto findMarker = [&](const char *marker, size_t *nextMarkerOfKind) {
+            if (*nextMarkerOfKind != std::string::npos && *nextMarkerOfKind < currPos)
+            {
+                *nextMarkerOfKind = shaderSource.find(marker, currPos, strlen(marker));
+            }
+        };
+        findMarker(locationMarker, &nextLocationMarker);
+        findMarker(bindingMarker, &nextBindingMarker);
+        findMarker(blockMarker, &nextBlockMarker);
+        findMarker(samplerIndexMarker, &nextSamplerIndexMarker);
+        const size_t nextMarker = std::min(
+            {nextLocationMarker, nextBindingMarker, nextBlockMarker, nextSamplerIndexMarker});
+        if (nextMarker == std::string::npos)
+        {
+            // Copy the rest of the shader and end the loop.
+            newSource.append(shaderSource, currPos);
+            break;
+        }
+        if (nextMarker == nextLocationMarker)
         {
             ReplaceFoundMarker(shaderSource, newSource, varNameToLocation, locationMarker,
                                "@location(", ")", nextMarker, currPos);
         }
-        else if ((nextMarker = shaderSource.find(bindingMarker, currPos, strlen(bindingMarker))) !=
-                 std::string::npos)
+        else if (nextMarker == nextBindingMarker)
         {
-
             ReplaceFoundMarker(shaderSource, newSource, varNameToLocation, bindingMarker,
                                "@group(1) @binding(", ") var", nextMarker, currPos);
         }
-        else if ((nextMarker = shaderSource.find(blockMarker, currPos, strlen(blockMarker))) !=
-                 std::string::npos)
+        else if (nextMarker == nextBlockMarker)
         {
             ReplaceFoundUniformBlockMarker(shaderSource, newSource, blockNameToIndex, nextMarker,
                                            currPos);
         }
         else
         {
-            // Copy the rest of the shader and end the loop.
-            newSource.append(shaderSource, currPos);
-            break;
+            ReplaceFoundSamplerIndexMarker(shaderSource, newSource, textureNameToSamplerIndex,
+                                           nextMarker, currPos);
         }
     }
     return newSource;
@@ -271,7 +313,12 @@ std::string WgslAssignLocationsAndSamplerBindings(const gl::ProgramExecutable &e
     //
     // Each element of an array of GLSL samplers has a WGSL sampler and texture of its own, named
     // with the index of the element.
+    //
+    // The integer samplers have no WGSL sampler, and their binding is not used. The index of each
+    // GLSL sampler, or element, is the index of its element of the uniform array of the state of
+    // the integer samplers (see sh::kIntegerSamplerParamsVarName).
     angle::HashMap<std::string, size_t> extractedSamplerIndices;
+    std::map<std::string, int> textureNameToSamplerIndex;
     int samplerSlot = 0;
     for (uint32_t textureIndex = 0; textureIndex < samplerBindings.size(); ++textureIndex)
     {
@@ -291,6 +338,8 @@ std::string WgslAssignLocationsAndSamplerBindings(const gl::ProgramExecutable &e
             }
             varNameToLocation[std::string(sh::kAngleSamplerPrefix) + name] = samplerSlot;
             varNameToLocation[std::string(sh::kAngleTexturePrefix) + name] = samplerSlot + 1;
+            textureNameToSamplerIndex[std::string(sh::kAngleTexturePrefix) + name] =
+                samplerSlot / 2;
             samplerSlot += 2;
         }
     }
@@ -306,7 +355,8 @@ std::string WgslAssignLocationsAndSamplerBindings(const gl::ProgramExecutable &e
             static_cast<int>(blockIndex);
     }
 
-    return WgslReplaceMarkers(shaderSource, varNameToLocation, blockNameToIndex);
+    return WgslReplaceMarkers(shaderSource, varNameToLocation, blockNameToIndex,
+                              textureNameToSamplerIndex);
 }
 
 template std::string WgslAssignLocationsAndSamplerBindings<gl::ProgramInput>(
