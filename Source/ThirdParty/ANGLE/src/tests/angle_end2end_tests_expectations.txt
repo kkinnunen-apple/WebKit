@@ -2854,6 +2854,11 @@
 42266907 WGPU : StateChangeTestES3.VertexArrayObjectAndDisabledAttributes/* = SKIP
 // The WebGPU backend doesn't implement incomplete textures.
 389145696 WGPU : StateChangeTestES3.SamplerMetadataUpdateOnSetProgram/* = SKIP
+// Draws that sample shadow samplers write nothing.
+42266907 WGPU : Texture2DArrayLayerSelectionTestES3.ShadowRoundsAndClampsLayerCoordinate/* = SKIP
+// WGSL has no textureSampleCompareGrad(), so the shaders that use textureGrad() of shadow samplers
+// fail to compile.
+42266907 WGPU : Texture2DArrayLayerSelectionTestES3.ShadowGradRoundsAndClampsLayerCoordinate/* = SKIP
 42266907 WGPU : TextureCubeTest.CubeMapFBOScissoredClear/* = SKIP
 42266907 WGPU : TextureLimitsTest.MaxCombinedTextures/* = SKIP
 42266907 WGPU : TextureUploadFormatTest.All/* = SKIP
