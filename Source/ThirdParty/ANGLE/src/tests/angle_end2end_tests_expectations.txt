@@ -2717,16 +2717,7 @@
 42266907 WGPU : OcclusionQueriesTest.ExcessiveNumberOfQueries/* = SKIP
 42266907 WGPU : OcclusionQueriesTestES3.OcclusionQueryDeleteAfterFailedBeginNoUAF/* = SKIP
 42266907 WGPU : OcclusionQueriesTestES3.QuerySpansRenderPassBreak/* = SKIP
-// The WebGPU backend does not implement uniform blocks.
 // A draw with an enabled attribute whose buffer has no data store crashes.
-// WGSL has no row-major matrices, and the uniform blocks with row-major matrices fail to compile.
-42267100 WGPU : UniformBufferTest.Std140UniformBlockWithDynamicallyIndexedRowMajorArray/* = SKIP
-42267100 WGPU : UniformBufferTest.Std140UniformBlockWithPerMemberRowMajorQualifier/* = SKIP
-42267100 WGPU : UniformBufferTest.Std140UniformBlockWithRowMajorQualifier/* = SKIP
-42267100 WGPU : UniformBufferTest.Std140UniformBlockWithRowMajorQualifierOnStruct/* = SKIP
-42267100 WGPU : UniformBufferTest.SameBufferDifferentMetalSize/* = SKIP
-42267100 WGPU : UniformBlockWithOneLargeArrayMemberTest.MemberTypeIsMatrixAndRowMajorQualifier/* = SKIP
-42267100 WGPU : UniformBlockWithOneLargeArrayMemberTest.ThrowPerfWarningInD3D/* = SKIP
 42266907 WGPU : BufferDataTestES3.DrawWithNotCallingBufferData/* = SKIP
 // The test writes to a mapping without GL_MAP_WRITE_BIT, whose result is undefined (OpenGL ES 3.0
 // section 2.10.3). The backend maps a copy of the contents, and writes it back only for
